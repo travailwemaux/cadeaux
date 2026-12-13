@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function role() { return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data; }
+    function admin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        && role().role == 'admin';
+    }
+    function moi() { return role().membreId; }
+    // Un cadeau écrit doit être visible de son auteur, et jamais de son bénéficiaire.
+    function cadeauPermis(cadeau) {
+      return moi() in cadeau.visiblePour
+        && cadeau.beneficiaireId != moi()
+        && !(cadeau.beneficiaireId in cadeau.visiblePour);
+    }
+
+    // Les rôles se saisissent uniquement dans la console Firebase.
+    match /roles/{uid} {
+      allow read: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow write: if false;
+    }
+    match /membres/{id}    { allow read, write: if admin(); }
+    match /evenements/{id} { allow read, write: if admin(); }
+    match /cadeaux/{id} {
+      allow read, delete: if admin() && moi() in resource.data.visiblePour;
+      allow create: if admin() && cadeauPermis(request.resource.data);
+      allow update: if admin() && moi() in resource.data.visiblePour && cadeauPermis(request.resource.data);
+    }
+    match /reglements/{id} {
+      allow read, delete: if admin() && moi() in resource.data.parties;
+      allow create: if admin() && moi() in request.resource.data.parties;
+      allow update: if admin() && moi() in resource.data.parties && moi() in request.resource.data.parties;
+    }
+  }
+}
