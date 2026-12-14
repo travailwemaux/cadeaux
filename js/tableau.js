@@ -64,3 +64,47 @@ export function construireTableau(evenement, cadeaux) {
   }
   return { lignes, colonnes, parEnfant, aPlacer, ...general };
 }
+
+const place = (cadeau) => cadeau.enfants.length > 0 && cadeau.participants.length > 0;
+const memes = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+
+// « source » : null depuis la liste, sinon la cellule d'origine. « cible » : null vers la liste.
+// Rend le même objet si rien ne change.
+export function deposer(cadeau, evenement, source, cible, mode = 'deplacer') {
+  if (!cible) {
+    if (!cadeau.enfants.length && !cadeau.participants.length) return cadeau;
+    return { ...cadeau, enfants: [], participants: [], parts: null };
+  }
+  let enfants = [cible.ligne];
+  if (cible.ligne === COMMUN) {
+    enfants = place(cadeau) && cadeau.enfants.length > 1 ? cadeau.enfants : [...evenement.enfants];
+  }
+
+  const { participantId } = cible;
+  let participants = cadeau.participants;
+  if (!place(cadeau)) participants = [participantId];
+  else if (!participants.includes(participantId)) {
+    if (mode === 'partager') participants = [...participants, participantId];
+    else if (!source) participants = [participantId];
+    // La carte glissée n'existe plus (modifiée ailleurs entre-temps) : on ne touche à rien.
+    else if (!participants.includes(source.participantId)) return cadeau;
+    else participants = participants.map((p) => (p === source.participantId ? participantId : p));
+  }
+
+  const memesParticipants = memes(participants, cadeau.participants);
+  if (memesParticipants && memes(enfants, cadeau.enfants)) return cadeau;
+  return { ...cadeau, enfants, participants, parts: memesParticipants ? cadeau.parts : null };
+}
+
+export const besoinChoix = (cadeau, cible) =>
+  Boolean(cible) && place(cadeau) && !cadeau.participants.includes(cible.participantId);
+
+// Contenu d'un glisser ; null s'il ne vient pas d'une carte de cadeau.
+export function lireGlisse(texte) {
+  let glisse;
+  try { glisse = JSON.parse(texte); } catch { return null; }
+  const { cadeauId, source } = glisse ?? {};
+  if (typeof cadeauId !== 'string') return null;
+  if (source !== null && !(typeof source?.ligne === 'string' && typeof source.participantId === 'string')) return null;
+  return { cadeauId, source };
+}

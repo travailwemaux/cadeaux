@@ -39,7 +39,7 @@ legend { font-weight: 600; }
 .apercu .vignette { width: 120px; height: 120px; }
 .prix { white-space: nowrap; font-weight: 600; }
 .discret { color: var(--discret); font-size: .9rem; }
-.onglets { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.onglets { display: flex; gap: .5rem; }
 .erreur:not(:empty), .alerte {
   margin: .75rem 0; padding: .75rem; border: 1px solid var(--rouge); border-radius: 10px; color: var(--rouge); background: #fdf1ef;
 }
@@ -52,3 +52,16 @@ form, .etroit { max-width: 40rem; }
 .part { display: flex; align-items: center; gap: .6rem; }
 .part .coche { flex: 1; }
 .part input[type="text"] { width: 8rem; }
+.plan { display: grid; grid-template-columns: 18rem minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: .75rem; }
+.liste-cadeaux { min-height: 20rem; padding: .5rem; border: 1px dashed var(--bord); border-radius: 12px; }
+.liste-cadeaux .bouton, .liste-cadeaux select { width: 100%; margin-bottom: .5rem; }
+.defilant { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--carte); }
+th, td { border: 1px solid var(--bord); padding: .5rem; vertical-align: top; text-align: left; }
+td { min-width: 10rem; max-width: 14rem; }
+td.total, th.total { min-width: 6rem; white-space: nowrap; }
+.survol { outline: 2px solid var(--vert); outline-offset: -2px; background: #eef5f1; }
+.carte.mini { gap: .4rem; padding: .4rem; margin-bottom: .35rem; cursor: grab; font-size: .9rem; }
+.carte.mini .vignette { width: 32px; height: 32px; font-size: 1rem; }
+.somme { font-weight: 600; }
+table .carte.mini { min-width: 11rem; }

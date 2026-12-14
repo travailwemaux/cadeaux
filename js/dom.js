@@ -57,3 +57,17 @@ export function confirmer(question, libelle = 'Confirmer') {
     dialogue.showModal();
   });
 }
+
+// Boîte à plusieurs réponses ; rend la valeur choisie, ou null.
+export function choisir(question, choix) {
+  return new Promise((resoudre) => {
+    const fermer = (reponse) => { dialogue.close(); dialogue.remove(); resoudre(reponse); };
+    const dialogue = el('dialog', { oncancel: (e) => { e.preventDefault(); fermer(null); } },
+      el('p', {}, question),
+      el('div', { class: 'ligne' },
+        el('button', { type: 'button', class: 'secondaire', onclick: () => fermer(null) }, 'Annuler'),
+        choix.map(([valeur, libelle]) => el('button', { type: 'button', onclick: () => fermer(valeur) }, libelle))));
+    document.body.append(dialogue);
+    dialogue.showModal();
+  });
+}

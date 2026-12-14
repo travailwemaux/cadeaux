@@ -10,9 +10,13 @@ export function vignette(url) {
   return image;
 }
 
-export function enteteEvenement(evenement) {
-  return entete(evenement.nom, {
-    retour: '#/',
-    actions: el('a', { class: 'bouton secondaire', href: `#/evenement-form/${evenement.id}` }, 'Modifier'),
-  });
+export function enteteEvenement(evenement, actif) {
+  const onglet = (nom, libelle, href) => el('a', { class: `bouton${actif === nom ? '' : ' secondaire'}`, href }, libelle);
+  return el('div', {},
+    entete(evenement.nom, {
+      retour: '#/',
+      actions: el('a', { class: 'bouton secondaire', href: `#/evenement-form/${evenement.id}` }, 'Modifier'),
+    }),
+    el('nav', { class: 'onglets' },
+      onglet('tableau', 'Tableau', `#/e/${evenement.id}`)));
 }
