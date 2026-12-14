@@ -35,11 +35,11 @@ export function depenses(cadeaux) {
   const aAcheter = { total: 0, sansPrix: 0 };
   const parPayeur = {};
   const nonAttribues = [];
-  for (const { id, prixCentimes, payeurId, enfants, participants } of cadeaux) {
+  for (const { id, prixCentimes, payeurId, beneficiaires, donateurs } of cadeaux) {
     if (payeurId) {
       achete += prixCentimes ?? 0;
       parPayeur[payeurId] = (parPayeur[payeurId] ?? 0) + (prixCentimes ?? 0);
-      if (!enfants.length || !participants.length) nonAttribues.push(id);
+      if (!beneficiaires.length || !donateurs.length) nonAttribues.push(id);
     } else if (prixCentimes) aAcheter.total += prixCentimes;
     else aAcheter.sansPrix += 1;
   }

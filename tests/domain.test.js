@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   parsePrix, formatEuros, partager, membreIdDepuisPrenom, prenomPris, validerCadeau, membreUtilise,
   retraitsImpossibles, problemeRoles, parentsDe, validerEvenement, partsDe, normaliserParts, changeDepuis,
-  erreurMembre, initiale, teinte,
+  erreurMembre, initiale, teinte, validerIdee,
 } from '../js/domain.js';
 
 test('lit les prix saisis', () => {
@@ -44,10 +44,10 @@ test('des rôles mal saisis bloquent la saisie des cadeaux', () => {
   assert.match(problemeRoles([n, { role: 'admin' }], membres), /\(vide\)/);
 });
 
-const ev = { id: 'noel', nom: 'Noël', enfants: ['leo', 'julie'], participants: ['nicolas', 'charlotte', 'mamie'] };
+const ev = { id: 'noel', nom: 'Noël', beneficiaires: ['leo', 'julie'], donateurs: ['nicolas', 'charlotte', 'mamie'] };
 const parents = ['charlotte', 'nicolas'];
 const ok = { libelle: 'Lego', prixCentimes: 4500, imageUrl: null, payeurId: 'commun',
-  enfants: ['leo'], participants: ['mamie', 'nicolas'], parts: null };
+  beneficiaires: ['leo'], donateurs: ['mamie', 'nicolas'], parts: null };
 
 test('les parents sont les membres reliés aux comptes', () => {
   assert.deepEqual(parentsDe([{ role: 'admin', membreId: 'nicolas' }, { role: 'admin', membreId: 'charlotte' }, { role: 'x', membreId: 'z' }]), parents);
@@ -55,13 +55,13 @@ test('les parents sont les membres reliés aux comptes', () => {
 
 test('cadeau : libellé seul suffit, puis chaque refus', () => {
   assert.deepEqual(validerCadeau(ok, ev, parents), []);
-  assert.deepEqual(validerCadeau({ ...ok, prixCentimes: null, payeurId: null, enfants: [], participants: [] }, ev, parents), []);
-  assert.deepEqual(validerCadeau({ ...ok, payeurId: 'charlotte' }, { ...ev, participants: ['mamie', 'nicolas'] }, parents), []);
+  assert.deepEqual(validerCadeau({ ...ok, prixCentimes: null, payeurId: null, donateurs: [] }, ev, parents), []);
+  assert.deepEqual(validerCadeau({ ...ok, payeurId: 'charlotte' }, { ...ev, donateurs: ['mamie', 'nicolas'] }, parents), []);
   for (const [modif, motif] of [
-    [{ libelle: ' ' }, /libellé/i], [{ prixCentimes: null }, /prix/i], [{ enfants: ['zoe'] }, /enfant/i],
-    [{ participants: ['zoe'] }, /participant/i], [{ payeurId: 'zoe' }, /payé/i],
+    [{ libelle: ' ' }, /libellé/i], [{ prixCentimes: null }, /prix/i], [{ beneficiaires: ['zoe'] }, /bénéficiaire/i],
+    [{ donateurs: ['zoe'] }, /donateur/i], [{ payeurId: 'zoe' }, /payé/i],
     [{ parts: { mamie: 1000, nicolas: 1000 } }, /somme/i], [{ parts: { mamie: 4500 } }, /somme|parts/i],
-    [{ imageUrl: 'http://x.fr/a.png' }, /https/], [{ imageUrl: `https://x.fr/${'a'.repeat(3000)}` }, /trop long/],
+    [{ imageUrl: 'http://x.fr/a.png' }, /https/], [{ beneficiaires: [] }, /bénéficiaire/i], [{ donateurs: ['leo'] }, /soi-même|donateur/i], [{ imageUrl: `https://x.fr/${'a'.repeat(3000)}` }, /trop long/],
   ]) assert.match(validerCadeau({ ...ok, ...modif }, ev, parents).join(' '), motif, JSON.stringify(modif).slice(0, 60));
 });
 
@@ -71,32 +71,53 @@ test('parts : égales par défaut, personnalisées si cohérentes, sinon égales
   assert.deepEqual(partsDe({ ...ok, parts: { mamie: 4500 } }), { mamie: 2250, nicolas: 2250 });
   assert.deepEqual(partsDe({ ...ok, parts: { mamie: 100, nicolas: 100 } }), { mamie: 2250, nicolas: 2250 });
   assert.equal(partsDe({ ...ok, prixCentimes: null }), null);
-  assert.equal(partsDe({ ...ok, participants: [] }), null);
+  assert.equal(partsDe({ ...ok, donateurs: [] }), null);
   assert.equal(normaliserParts({ mamie: 2250, nicolas: 2250 }, 4500, ['nicolas', 'mamie']), null);
   assert.deepEqual(normaliserParts({ mamie: 3500, nicolas: 1000 }, 4500, ['nicolas', 'mamie']), { mamie: 3500, nicolas: 1000 });
 });
 
-test('événement : un nom, au moins un enfant, des participants adultes', () => {
-  const membres = [{ id: 'leo', type: 'enfant' }, { id: 'mamie', type: 'adulte' }];
-  const bon = { nom: 'Noël', enfants: ['leo'], participants: ['mamie'] };
+test('événement : un nom, des bénéficiaires et des donateurs, sans catégorie', () => {
+  const membres = [{ id: 'leo' }, { id: 'mamie' }];
+  const bon = { nom: 'Noël', beneficiaires: ['leo', 'mamie'], donateurs: ['mamie'] };
   assert.deepEqual(validerEvenement(bon, membres), []);
-  assert.match(validerEvenement({ ...bon, nom: '' }, membres).join(' '), /nom/i);
-  assert.match(validerEvenement({ ...bon, enfants: [] }, membres).join(' '), /enfant/i);
-  assert.match(validerEvenement({ ...bon, participants: ['leo'] }, membres).join(' '), /participant/i);
+  assert.match(validerEvenement({ ...bon, nom: ' ' }, membres).join(' '), /nom/i);
+  assert.match(validerEvenement({ ...bon, beneficiaires: [] }, membres).join(' '), /reçoit/i);
+  assert.match(validerEvenement({ ...bon, donateurs: [] }, membres).join(' '), /offre/i);
+  assert.match(validerEvenement({ ...bon, donateurs: ['zoe'] }, membres).join(' '), /n’existe plus/i);
+});
+
+test('on ne s’offre pas à soi-même, et les images acceptées', () => {
+  const soi = { ...ok, donateurs: ['leo'] };
+  assert.match(validerCadeau(soi, { ...ev, donateurs: ['leo'] }, parents).join(' '), /soi-même/);
+  assert.deepEqual(validerCadeau({ ...ok, imageUrl: 'data:image/jpeg;base64,AAAA' }, ev, parents), []);
+  assert.match(validerCadeau({ ...ok, imageUrl: `data:image/jpeg;base64,${'A'.repeat(300001)}` }, ev, parents).join(' '), /lourde/);
+});
+
+test('idée : un membre, un libellé, une image valable', () => {
+  const membres = [{ id: 'leo' }];
+  const idee = { membreId: 'leo', libelle: 'Lego', prixCentimes: null, imageUrl: null };
+  assert.deepEqual(validerIdee(idee, membres), []);
+  assert.match(validerIdee({ ...idee, membreId: 'zoe' }, membres).join(' '), /pour qui/i);
+  assert.match(validerIdee({ ...idee, libelle: ' ' }, membres).join(' '), /libellé/i);
+  assert.match(validerIdee({ ...idee, imageUrl: 'http://x.fr/a.png' }, membres).join(' '), /https/);
+  assert.equal(membreUtilise('leo', { idees: [{ membreId: 'leo' }], evenements: [], cadeaux: [], reglements: [], roles: [] }), true);
 });
 
 test('retraits et suppressions bloqués quand le membre est utilisé', () => {
-  const cadeaux = [{ ...ok, evenementId: 'noel', payeurId: 'charlotte' }, { ...ok, evenementId: 'autre', enfants: ['julie'] }];
+  const cadeaux = [{ ...ok, evenementId: 'noel', payeurId: 'charlotte' }, { ...ok, evenementId: 'autre', beneficiaires: ['julie'] }];
   const regl = [{ evenementId: 'noel', deId: 'julie', aId: 'commun' }];
   const sans = (nouveau) => retraitsImpossibles(ev, nouveau, cadeaux, [], parents);
-  assert.deepEqual(sans({ enfants: ['julie'], participants: ['charlotte'] }), ['leo', 'mamie', 'nicolas']);
-  assert.deepEqual(sans({ enfants: ['leo'], participants: ['mamie', 'nicolas'] }), []);
-  assert.deepEqual(retraitsImpossibles(ev, { enfants: ['leo'], participants: ev.participants }, [], regl, parents), ['julie']);
+  assert.deepEqual(sans({ beneficiaires: ['julie'], donateurs: ['charlotte'] }), ['leo', 'mamie', 'nicolas']);
+  assert.deepEqual(sans({ beneficiaires: ['leo'], donateurs: ['mamie', 'nicolas'] }), []);
+  assert.deepEqual(retraitsImpossibles(ev, { beneficiaires: ['leo'], donateurs: ev.donateurs }, [], regl, parents), ['julie']);
+  const lui = { ...ok, evenementId: 'noel', beneficiaires: ['mamie'], donateurs: ['nicolas'], payeurId: null };
+  const deux = { ...ev, beneficiaires: ['mamie'], donateurs: ['mamie', 'nicolas'] };
+  assert.deepEqual(retraitsImpossibles(deux, { beneficiaires: ['mamie'], donateurs: ['nicolas'] }, [lui], [], parents), []);
   const vide = { evenements: [], cadeaux: [], reglements: [], roles: [] };
   assert.equal(membreUtilise('m', vide), false);
-  const c = { enfants: [], participants: [], payeurId: null };
-  for (const usage of [{ evenements: [{ enfants: ['m'], participants: [] }] }, { evenements: [{ enfants: [], participants: ['m'] }] },
-    { cadeaux: [{ ...c, enfants: ['m'] }] }, { cadeaux: [{ ...c, participants: ['m'] }] }, { cadeaux: [{ ...c, payeurId: 'm' }] },
+  const c = { beneficiaires: [], donateurs: [], payeurId: null };
+  for (const usage of [{ evenements: [{ beneficiaires: ['m'], donateurs: [] }] }, { evenements: [{ beneficiaires: [], donateurs: ['m'] }] },
+    { cadeaux: [{ ...c, beneficiaires: ['m'] }] }, { cadeaux: [{ ...c, donateurs: ['m'] }] }, { cadeaux: [{ ...c, payeurId: 'm' }] },
     { reglements: [{ deId: 'm' }] }, { reglements: [{ aId: 'm' }] }, { roles: [{ membreId: 'm' }] }]) {
     assert.equal(membreUtilise('m', { ...vide, ...usage }), true, JSON.stringify(usage));
   }
@@ -110,7 +131,7 @@ test('fiche ouverte : repère un cadeau supprimé ou modifié ailleurs', () => {
   const ouvert = { id: 'a', ...ok, evenementId: 'noel' };
   assert.equal(changeDepuis(ouvert, { ...ouvert }), null);
   assert.equal(changeDepuis(ouvert, undefined), 'supprime');
-  assert.equal(changeDepuis(ouvert, { ...ouvert, participants: ['mamie'] }), 'modifie');
+  assert.equal(changeDepuis(ouvert, { ...ouvert, donateurs: ['mamie'] }), 'modifie');
   assert.equal(changeDepuis(ouvert, { ...ouvert, parts: { mamie: 4000, nicolas: 500 } }), 'modifie');
   const parts = { ...ouvert, parts: { mamie: 4000, nicolas: 500 } };
   assert.equal(changeDepuis(parts, { ...parts, parts: { nicolas: 500, mamie: 4000 } }), null);

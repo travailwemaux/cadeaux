@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { dettes, depenses, validerReglement } from '../js/dettes.js';
 
 const parents = ['charlotte', 'nicolas'];
-const g = (id, prixCentimes, payeurId, participants) => ({ id, prixCentimes, payeurId, participants, enfants: ['leo'], parts: null });
+const g = (id, prixCentimes, payeurId, donateurs) => ({ id, prixCentimes, payeurId, donateurs, beneficiaires: ['leo'], parts: null });
 const cadeaux = [g('velo', 10000, 'commun', ['charlotte', 'nicolas', 'mamie']), g('lego', 4500, 'charlotte', ['nicolas']),
   g('echarpe', 2000, 'nicolas', ['charlotte']), g('livre', 1000, null, ['mamie'])];
 

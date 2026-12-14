@@ -53,41 +53,54 @@ export const initiale = (prenom) => [...prenom.trim()][0]?.toLocaleUpperCase('fr
 
 export const teinte = (id) => [...id].reduce((somme, c) => somme + c.codePointAt(0), 0) % 4;
 
-export function validerEvenement({ nom, enfants, participants }, membres) {
-  const type = new Map(membres.map((m) => [m.id, m.type]));
+export function validerEvenement({ nom, beneficiaires, donateurs }, membres) {
+  const existants = new Set(membres.map((m) => m.id));
   const erreurs = [];
   if (!nom.trim()) erreurs.push('Indiquez un nom.');
-  if (!enfants.length || enfants.some((id) => type.get(id) !== 'enfant')) {
-    erreurs.push('Choisissez au moins un enfant.');
-  }
-  if (participants.some((id) => type.get(id) !== 'adulte')) {
-    erreurs.push('Un participant doit être un adulte.');
-  }
+  if (!beneficiaires.length) erreurs.push('Choisissez au moins une personne qui reçoit.');
+  if (!donateurs.length) erreurs.push('Choisissez au moins une personne qui offre.');
+  if ([...beneficiaires, ...donateurs].some((id) => !existants.has(id))) erreurs.push('Un membre choisi n’existe plus.');
   return erreurs;
 }
 
-const sommeExacte = (parts, prixCentimes, participants) => {
+// Lien https, ou image choisie sur l'appareil et réduite (enregistrée en texte).
+function erreurImage(url) {
+  if (!url) return null;
+  if (url.startsWith('data:image/jpeg;base64,')) return url.length > 300000 ? 'L’image est trop lourde.' : null;
+  if (!/^https:\/\//i.test(url)) return 'Le lien de l’image doit être une adresse https (« https://… »).';
+  return url.length > 2000 ? 'Le lien de l’image est trop long.' : null;
+}
+
+export function validerIdee({ membreId, libelle, imageUrl }, membres) {
+  const erreurs = [];
+  if (!membres.some((m) => m.id === membreId)) erreurs.push('Indiquez pour qui est l’idée.');
+  if (!libelle.trim()) erreurs.push('Indiquez un libellé.');
+  if (erreurImage(imageUrl)) erreurs.push(erreurImage(imageUrl));
+  return erreurs;
+}
+
+const sommeExacte = (parts, prixCentimes, donateurs) => {
   const ids = Object.keys(parts);
-  return ids.length === participants.length
-    && participants.every((id) => Number.isInteger(parts[id]) && parts[id] >= 0)
+  return ids.length === donateurs.length
+    && donateurs.every((id) => Number.isInteger(parts[id]) && parts[id] >= 0)
     && ids.reduce((total, id) => total + parts[id], 0) === prixCentimes;
 };
 
-// Part de chaque participant ; null tant qu'il manque le prix ou les participants.
-export function partsDe({ prixCentimes, participants, parts }) {
-  if (!prixCentimes || !participants.length) return null;
-  if (parts && sommeExacte(parts, prixCentimes, participants)) return parts;
-  return partager(prixCentimes, participants);
+// Part de chaque participant ; null tant qu'il manque le prix ou les donateurs.
+export function partsDe({ prixCentimes, donateurs, parts }) {
+  if (!prixCentimes || !donateurs.length) return null;
+  if (parts && sommeExacte(parts, prixCentimes, donateurs)) return parts;
+  return partager(prixCentimes, donateurs);
 }
 
 // Des parts égales ne sont pas enregistrées : elles suivront le prix.
-export function normaliserParts(parts, prixCentimes, participants) {
+export function normaliserParts(parts, prixCentimes, donateurs) {
   if (!parts || !prixCentimes) return null;
-  const egales = partager(prixCentimes, participants);
-  return participants.every((id) => parts[id] === egales[id]) ? null : parts;
+  const egales = partager(prixCentimes, donateurs);
+  return donateurs.every((id) => parts[id] === egales[id]) ? null : parts;
 }
 
-const CHAMPS = ['libelle', 'prixCentimes', 'imageUrl', 'payeurId', 'enfants', 'participants', 'parts'];
+const CHAMPS = ['libelle', 'prixCentimes', 'imageUrl', 'payeurId', 'beneficiaires', 'donateurs', 'parts'];
 // Forme comparable : l'ordre des identifiants ne compte pas.
 const empreinte = (cadeau) => JSON.stringify(CHAMPS.map((champ) => {
   const v = cadeau[champ] ?? null;
@@ -102,27 +115,25 @@ export function changeDepuis(ouvert, courant) {
 }
 
 export function validerCadeau(cadeau, evenement, parents) {
-  const { libelle, prixCentimes, imageUrl, payeurId, enfants, participants, parts } = cadeau;
+  const { libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts } = cadeau;
   const erreurs = [];
   if (!libelle.trim()) erreurs.push('Indiquez un libellé.');
-  if (enfants.some((id) => !evenement.enfants.includes(id))) {
-    erreurs.push('Choisissez un enfant de l’événement.');
+  if (!beneficiaires.length) erreurs.push('Choisissez au moins un bénéficiaire.');
+  if (beneficiaires.some((id) => !evenement.beneficiaires.includes(id))) {
+    erreurs.push('Choisissez un bénéficiaire de l’événement.');
   }
-  if (participants.some((id) => !evenement.participants.includes(id))) {
-    erreurs.push('Choisissez des participants de l’événement.');
+  if (donateurs.some((id) => !evenement.donateurs.includes(id))) {
+    erreurs.push('Choisissez des donateurs de l’événement.');
   }
-  if (payeurId && ![COMMUN, ...parents, ...evenement.participants].includes(payeurId)) {
-    erreurs.push('« Payé par » doit être un parent, le compte commun ou un participant.');
+  if (donateurs.some((id) => beneficiaires.includes(id))) erreurs.push('On ne s’offre pas un cadeau à soi-même.');
+  if (payeurId && ![COMMUN, ...parents, ...evenement.donateurs].includes(payeurId)) {
+    erreurs.push('« Payé par » doit être un parent, le compte commun ou un donateur.');
   }
   if (payeurId && !prixCentimes) erreurs.push('Indiquez le prix d’un cadeau acheté.');
-  if (parts && !(prixCentimes && sommeExacte(parts, prixCentimes, participants))) {
+  if (parts && !(prixCentimes && sommeExacte(parts, prixCentimes, donateurs))) {
     erreurs.push('La somme des parts doit être égale au prix.');
   }
-  if (imageUrl && !/^https:\/\//i.test(imageUrl)) {
-    erreurs.push('Le lien de l’image doit être une adresse https (« https://… »).');
-  } else if (imageUrl && imageUrl.length > 2000) {
-    erreurs.push('Le lien de l’image est trop long.');
-  }
+  if (erreurImage(imageUrl)) erreurs.push(erreurImage(imageUrl));
   return erreurs;
 }
 
@@ -131,26 +142,29 @@ export function parentsDe(roles) {
   return [...new Set(roles.filter((r) => r.role === 'admin').map((r) => r.membreId))].sort();
 }
 
-const liensDe = ({ enfants = [], participants = [], payeurId }) => [...enfants, ...participants, payeurId];
+const liensDe = ({ beneficiaires = [], donateurs = [], payeurId }) => [...beneficiaires, ...donateurs, payeurId];
 
-export function membreUtilise(id, { evenements, cadeaux, reglements, roles }) {
-  return evenements.some((e) => liensDe(e).includes(id))
+export function membreUtilise(id, { idees = [], evenements, cadeaux, reglements, roles }) {
+  return idees.some((i) => i.membreId === id)
+    || evenements.some((e) => liensDe(e).includes(id))
     || cadeaux.some((c) => liensDe(c).includes(id))
     || reglements.some((r) => r.deId === id || r.aId === id)
     || roles.some((r) => r.membreId === id);
 }
 
-export function retraitsImpossibles(evenement, { enfants, participants }, cadeaux, reglements, parents) {
-  const retires = [
-    ...evenement.enfants.filter((id) => !enfants.includes(id)),
-    ...evenement.participants.filter((id) => !participants.includes(id)),
-  ];
+// Ceux qu'on ne peut pas retirer : ils ont, dans ce rôle, un cadeau ou un remboursement.
+export function retraitsImpossibles(evenement, { beneficiaires, donateurs }, cadeaux, reglements, parents) {
+  const retires = (liste, gardes) => liste.filter((id) => !gardes.includes(id));
   const ici = (x) => x.evenementId === evenement.id;
-  // Un parent peut toujours avoir payé, même sans être participant.
-  const utilise = (id) => cadeaux.filter(ici).some((c) => c.enfants.includes(id) || c.participants.includes(id)
-      || (c.payeurId === id && !parents.includes(id)))
-    || reglements.filter(ici).some((r) => r.deId === id || r.aId === id);
-  return retires.filter(utilise).sort();
+  const rembourse = (id) => reglements.filter(ici).some((r) => r.deId === id || r.aId === id);
+  const recoit = (id) => cadeaux.filter(ici).some((c) => c.beneficiaires.includes(id));
+  // Un parent peut toujours avoir payé, même sans être donateur.
+  const offre = (id) => cadeaux.filter(ici).some((c) => c.donateurs.includes(id)
+    || (c.payeurId === id && !parents.includes(id)));
+  return [...new Set([
+    ...retires(evenement.beneficiaires, beneficiaires).filter((id) => recoit(id) || rembourse(id)),
+    ...retires(evenement.donateurs, donateurs).filter((id) => offre(id) || rembourse(id)),
+  ])].sort();
 }
 
 // Raison pour laquelle on ne peut pas saisir de cadeaux sans fausser les comptes, ou null.
