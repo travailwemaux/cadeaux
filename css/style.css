@@ -65,3 +65,4 @@ td.total, th.total { min-width: 6rem; white-space: nowrap; }
 .carte.mini .vignette { width: 32px; height: 32px; font-size: 1rem; }
 .somme { font-weight: 600; }
 table .carte.mini { min-width: 11rem; }
+.carte.dette input { width: 8rem; flex: none; }

@@ -6,6 +6,7 @@ import * as evenements from './views/evenements.js';
 import * as evenementForm from './views/evenement-form.js';
 import * as membres from './views/membres.js';
 import * as tableau from './views/tableau.js';
+import * as recap from './views/recap.js';
 import * as cadeauForm from './views/cadeau-form.js';
 
 const ROUTES = [
@@ -13,6 +14,7 @@ const ROUTES = [
   [/^membres$/, membres],
   [/^evenement-form\/(?<id>[^/]+)$/, evenementForm],
   [/^e\/(?<id>[^/]+)$/, tableau],
+  [/^e\/(?<id>[^/]+)\/recap$/, recap],
   [/^e\/(?<id>[^/]+)\/cadeau\/(?<cadeau>[^/]+)$/, cadeauForm],
 ];
 

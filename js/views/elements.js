@@ -18,5 +18,6 @@ export function enteteEvenement(evenement, actif) {
       actions: el('a', { class: 'bouton secondaire', href: `#/evenement-form/${evenement.id}` }, 'Modifier'),
     }),
     el('nav', { class: 'onglets' },
-      onglet('tableau', 'Tableau', `#/e/${evenement.id}`)));
+      onglet('tableau', 'Tableau', `#/e/${evenement.id}`),
+      onglet('recap', 'Récapitulatif', `#/e/${evenement.id}/recap`)));
 }
