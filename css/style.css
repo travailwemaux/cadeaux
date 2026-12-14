@@ -215,7 +215,7 @@ button.choix-idee {
 .repartition td { min-width: 9rem; }
 .repartition thead th { overflow-wrap: anywhere; }
 .repartition tbody th {
-  position: sticky; left: 0; z-index: 1; background: var(--carte); box-shadow: 1px 0 0 var(--bord);
+  position: sticky; left: 0; background: var(--carte); box-shadow: 1px 0 0 var(--bord);
   max-width: 8rem; color: var(--texte); font-size: .9rem; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere;
 }
 button.case-cadeau {
