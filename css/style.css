@@ -143,6 +143,9 @@ button.carte-cadeau {
 .a-acheter { background: #fff4d6; color: #8a5a00; }
 /* Sur une idée prise : le nom de l’événement occupe sa propre ligne. */
 .pied .etat.evenement { flex-basis: 100%; text-align: center; }
+/* Liste des idées : images à 90 %, pour voir plus de cartes à la fois. */
+.idees .visuel { height: 8.1rem; }
+.idees .sans-image { font-size: 2.7rem; }
 
 /* Événements */
 fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; }

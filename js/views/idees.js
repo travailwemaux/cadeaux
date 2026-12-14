@@ -8,7 +8,7 @@ import { ouvrirFenetreIdee } from './idee-fenetre.js';
 
 export function afficher(racine, ctx) {
   const filtre = el('select', { class: 'filtre', 'aria-label': 'Filtrer par membre' });
-  const liste = el('div', {}, el('p', { class: 'discret' }, 'Chargement… Vérifiez la connexion si rien n’apparaît.'));
+  const liste = el('div', { class: 'idees' }, el('p', { class: 'discret' }, 'Chargement… Vérifiez la connexion si rien n’apparaît.'));
   const ajouter = el('button', {
     type: 'button', disabled: true, onclick: () => ouvrirFenetreIdee(ctx, null, filtre.value),
   }, '+ Ajouter une idée');
