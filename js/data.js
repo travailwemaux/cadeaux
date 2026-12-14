@@ -7,7 +7,6 @@ import {
   getFirestore, connectFirestoreEmulator, terminate, collection, doc, getDoc,
   getDocsFromServer, setDoc, deleteDoc, deleteField, writeBatch, query, where, onSnapshot,
 } from 'firebase/firestore';
-import { COMMUN } from './domain.js';
 
 const avecId = (document) => ({ id: document.id, ...document.data() });
 // D'anciens documents peuvent ne pas avoir ces listes : ils ne doivent pas bloquer l'écran.
@@ -64,15 +63,6 @@ export function creerDepot({
     await borner(deleteDoc(doc(db, nomCollection, id)));
   };
 
-  const enregistrerEtMarquer = async (nomCollection, id, donnees, aMarquer) => {
-    exigerReseau();
-    const lot = writeBatch(db);
-    lot.set(doc(db, nomCollection, id), donnees);
-    aMarquer.filter((membreId) => membreId !== COMMUN).forEach((membreId) =>
-      lot.set(doc(db, 'membres', membreId), { reference: true }, { merge: true }));
-    await borner(lot.commit());
-  };
-
   return {
     connecter: (email, motDePasse) => signInWithEmailAndPassword(auth, email, motDePasse),
     deconnecter: () => signOut(auth),
@@ -104,7 +94,7 @@ export function creerDepot({
 
     nouvelId: (nomCollection) => doc(collection(db, nomCollection)).id,
 
-    // « merge » : corriger un prénom ne doit pas effacer la marque « reference ».
+    // « merge » : corriger un prénom ne doit pas effacer la photo.
     // « photo » absente : inchangée ; null : retirée.
     async enregistrerMembre(id, { prenom, photo }) {
       exigerReseau();
@@ -115,17 +105,16 @@ export function creerDepot({
     enregistrerEvenement: (id, { nom: titre, date, beneficiaires, donateurs }) =>
       enregistrer('evenements', id, { nom: titre, date, beneficiaires, donateurs }),
 
-    // « aMarquer » : membres cités, qu'on ne pourra plus supprimer.
-    enregistrerIdee(id, { membreId, libelle, prixCentimes, imageUrl, payeurId }, aMarquer = []) {
+    enregistrerIdee(id, { membreId, libelle, prixCentimes, imageUrl, payeurId }) {
       const donnees = { membreId: membreId || null, libelle, prixCentimes, imageUrl };
       if (payeurId) donnees.payeurId = payeurId;
-      return enregistrerEtMarquer('idees', id, donnees, aMarquer);
+      return enregistrer('idees', id, donnees);
     },
-    enregistrerCadeau(id, cadeau, aMarquer = []) {
+    enregistrerCadeau(id, cadeau) {
       const { evenementId, libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts, ideeId } = cadeau;
       const donnees = { evenementId, libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts };
       if (ideeId) donnees.ideeId = ideeId;
-      return enregistrerEtMarquer('cadeaux', id, donnees, aMarquer);
+      return enregistrer('cadeaux', id, donnees);
     },
     enregistrerReglement: (id, { evenementId, deId, aId, montantCentimes }) =>
       enregistrer('reglements', id, { evenementId, deId, aId, montantCentimes, date: new Date().toISOString() }),

@@ -139,9 +139,7 @@ export function ouvrirFenetreCadeau(ctx, evenement, cadeau) {
         e.preventDefault();
         executer(enregistrer, erreur, async () => {
           const donnees = verifierEtLire();
-          const cites = [donnees.payeurId, ...donnees.beneficiaires, ...donnees.donateurs];
-          const aMarquer = ctx.etat.membres.filter((m) => !m.reference && cites.includes(m.id)).map((m) => m.id);
-          await ctx.depot.enregistrerCadeau(id, donnees, aMarquer);
+          await ctx.depot.enregistrerCadeau(id, donnees);
           fermer();
         });
       },

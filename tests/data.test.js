@@ -106,17 +106,15 @@ test('un mauvais mot de passe est rejeté', async () => {
   await assert.rejects(depot('mauvais').connecter('admin@test.local', 'faux-mot-de-passe'), /auth\//);
 });
 
-test('membres et événements se partagent ; corriger un prénom garde la marque « utilisé »', async () => {
+test('membres et événements se partagent ; citer un membre ne le marque pas', async () => {
   for (const [id, prenom] of [['leo', 'Léo'], ['sacha', 'Sacha'], ['rosa', 'Rosa']]) {
     await admin.enregistrerMembre(id, { prenom });
   }
   await admin.enregistrerEvenement('noel', { nom: 'Noël', date: null, beneficiaires: ['leo'], donateurs: ['rosa', 'sacha'] });
-  await lecteur.enregistrerCadeau('marque', cadeau(), ['leo', 'rosa', 'commun']);
+  await lecteur.enregistrerCadeau('marque', cadeau());
   await lecteur.enregistrerMembre('rosa', { prenom: 'Rosy' });
   const membres = await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => l.some((m) => m.prenom === 'Rosy'));
-  assert.equal(membres.find((m) => m.id === 'rosa').reference, true);
-  assert.equal(membres.find((m) => m.id === 'leo').reference, true);
-  assert.equal(membres.find((m) => m.id === 'sacha').reference, undefined);
+  assert.ok(membres.every((m) => !('reference' in m)));
   assert.ok(!membres.some((m) => m.id === 'commun'));
   const roles = await attendre((cb, ko) => lecteur.observerRoles(cb, ko), (l) => l.length === 2);
   assert.deepEqual(roles.map((r) => r.membreId).sort(), ['alix', 'sacha']);
@@ -199,12 +197,12 @@ test('photo : ajoutée, conservée, puis retirée', async () => {
   await admin.supprimerMembre('pia');
 });
 
-test('idée : partagée entre parents, marque le membre ; « ideeId » suit le cadeau', async () => {
+test('idée : partagée entre parents, « ideeId » suit le cadeau', async () => {
   await admin.enregistrerMembre('tom', { prenom: 'Tom' });
-  await admin.enregistrerIdee('i1', { membreId: 'tom', libelle: 'Puzzle', prixCentimes: 1200, imageUrl: null, payeurId: null }, ['tom']);
+  await admin.enregistrerIdee('i1', { membreId: 'tom', libelle: 'Puzzle', prixCentimes: 1200, imageUrl: null, payeurId: null });
   const [idee] = await attendre((cb, ko) => lecteur.observerIdees(cb, ko), (l) => l.length === 1);
   assert.deepEqual(idee, { id: 'i1', membreId: 'tom', libelle: 'Puzzle', prixCentimes: 1200, imageUrl: null });
-  const membres = await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => l.some((m) => m.id === 'tom' && m.reference));
+  const membres = await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => l.some((m) => m.id === 'tom'));
   assert.ok(membres);
   assert.equal((await admin.lireUtilisations()).idees.length, 1);
   await admin.enregistrerCadeau('avec', cadeau({ ideeId: 'i1' }));

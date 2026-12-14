@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   parsePrix, formatEuros, partager, membreIdDepuisPrenom, prenomPris, validerCadeau, membreUtilise,
   retraitsImpossibles, problemeRoles, parentsDe, validerEvenement, partsDe, normaliserParts, changeDepuis, changeEvenement,
-  erreurMembre, initiale, teinte, validerIdee,
+  erreurMembre, initiale, teinte, validerIdee, usagesMembre,
 } from '../js/domain.js';
 
 test('lit les prix saisis', () => {
@@ -188,4 +188,19 @@ test('sans destinataire, l’acheteur est obligatoire (liste « à offrir »)', 
   assert.deepEqual(validerIdee(idee, membres), []);
   assert.match(validerIdee({ ...idee, payeurId: null }, membres).join(' '), /acheteur/i);
   assert.match(validerIdee({ ...idee, prixCentimes: null }, membres).join(' '), /prix/i);
+});
+
+test('suppression d’un membre : dit où il est encore utilisé', () => {
+  const vide = { idees: [], evenements: [], cadeaux: [], reglements: [], roles: [] };
+  assert.deepEqual(usagesMembre('tatie', vide), []);
+  assert.deepEqual(usagesMembre('tatie', { ...vide,
+    roles: [{ membreId: 'tatie' }],
+    evenements: [{ id: 'n', nom: 'Noël', donateurs: ['tatie'], beneficiaires: [] }],
+    idees: [{ libelle: 'Atlas', membreId: null, payeurId: 'tatie' }],
+    cadeaux: [{ libelle: 'Puzzle', beneficiaires: ['tatie'], donateurs: [], payeurId: null }],
+    reglements: [{ evenementId: 'n', deId: 'tatie', aId: 'commun' }],
+  }), ['un compte de connexion', 'l’événement « Noël »', 'le cadeau « Puzzle »', 'l’idée « Atlas »', 'un remboursement']);
+  const cinq = ['A', 'B', 'C', 'D', 'E'].map((libelle) => ({ libelle, membreId: 'tatie' }));
+  assert.deepEqual(usagesMembre('tatie', { ...vide, idees: cinq }),
+    ['l’idée « A »', 'l’idée « B »', 'l’idée « C »', '2 autres idées']);
 });

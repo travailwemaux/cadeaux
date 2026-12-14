@@ -48,9 +48,7 @@ export function ouvrirFenetreIdee(ctx, idee, membreInitial = '') {
           };
           const erreurs = validerIdee(donnees, ctx.etat.membres);
           if (erreurs.length) throw new Error(erreurs.join(' '));
-          const cites = [donnees.membreId, donnees.payeurId];
-          const aMarquer = ctx.etat.membres.filter((m) => !m.reference && cites.includes(m.id)).map((m) => m.id);
-          await ctx.depot.enregistrerIdee(id, donnees, aMarquer);
+          await ctx.depot.enregistrerIdee(id, donnees);
           fermer();
         });
       },

@@ -154,13 +154,25 @@ export function parentsDe(roles) {
 
 const liensDe = ({ beneficiaires = [], donateurs = [], payeurId }) => [...beneficiaires, ...donateurs, payeurId];
 
-export function membreUtilise(id, { idees = [], evenements, cadeaux, reglements, roles }) {
-  return idees.some((i) => i.membreId === id || i.payeurId === id)
-    || evenements.some((e) => liensDe(e).includes(id))
-    || cadeaux.some((c) => liensDe(c).includes(id))
-    || reglements.some((r) => r.deId === id || r.aId === id)
-    || roles.some((r) => r.membreId === id);
+// Où un membre figure encore, en clair : ce qu'il faut modifier avant de pouvoir le supprimer.
+export function usagesMembre(id, { idees = [], evenements, cadeaux, reglements, roles }) {
+  const nommer = (liste, un, plusieurs) => [
+    ...liste.slice(0, 3).map(un),
+    ...(liste.length > 3 ? [plusieurs(liste.length - 3)] : []),
+  ];
+  return [
+    ...(roles.some((r) => r.membreId === id) ? ['un compte de connexion'] : []),
+    ...nommer(evenements.filter((e) => liensDe(e).includes(id)),
+      (e) => `l’événement « ${e.nom} »`, (n) => `${n} autres événements`),
+    ...nommer(cadeaux.filter((c) => liensDe(c).includes(id)),
+      (c) => `le cadeau « ${c.libelle} »`, (n) => `${n} autres cadeaux`),
+    ...nommer(idees.filter((i) => i.membreId === id || i.payeurId === id),
+      (i) => `l’idée « ${i.libelle} »`, (n) => `${n} autres idées`),
+    ...(reglements.some((r) => r.deId === id || r.aId === id) ? ['un remboursement'] : []),
+  ];
 }
+
+export const membreUtilise = (id, donnees) => usagesMembre(id, donnees).length > 0;
 
 // Ceux qu'on ne peut pas retirer : ils ont, dans ce rôle, un cadeau ou un remboursement.
 export function retraitsImpossibles(evenement, { beneficiaires, donateurs }, cadeaux, reglements, parents) {

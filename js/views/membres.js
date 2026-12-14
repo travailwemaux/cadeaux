@@ -1,5 +1,5 @@
 import { el, zoneErreur, executer, confirmer } from '../dom.js';
-import { membreUtilise, problemeRoles } from '../domain.js';
+import { usagesMembre, problemeRoles } from '../domain.js';
 import { suivre, trierParPrenom } from './commun.js';
 import { rond } from './portrait.js';
 import { ouvrirFenetreMembre } from './membre-fenetre.js';
@@ -11,10 +11,10 @@ export function afficher(racine, ctx) {
   const ajouter = el('button', { type: 'button', disabled: true, onclick: () => ouvrirFenetreMembre(ctx, null) },
     '+ Ajouter un membre');
 
-  const utilise = async (membre) => {
+  // Relu au moment de supprimer : seules les données actuelles comptent.
+  const usages = async (membre) => {
     const { idees, cadeaux, reglements } = await ctx.depot.lireUtilisations();
-    return membre.reference
-      || membreUtilise(membre.id, { idees, evenements: ctx.etat.evenements, cadeaux, reglements, roles: ctx.etat.roles });
+    return usagesMembre(membre.id, { idees, evenements: ctx.etat.evenements, cadeaux, reglements, roles: ctx.etat.roles });
   };
 
   const action = (classe, libelle, icone, membre) => el('button', {
@@ -26,9 +26,8 @@ export function afficher(racine, ctx) {
     const supprimer = action('danger', 'Supprimer', '🗑', membre);
     modifier.addEventListener('click', () => ouvrirFenetreMembre(ctx, membre));
     supprimer.addEventListener('click', () => executer(supprimer, erreur, async () => {
-      if (await utilise(membre)) {
-        throw new Error(`Impossible : ${membre.prenom} est relié à un compte de connexion ou figure déjà dans des données.`);
-      }
+      const liens = await usages(membre);
+      if (liens.length) throw new Error(`Impossible de supprimer ${membre.prenom}, qui figure dans : ${liens.join(', ')}.`);
       if (await confirmer(`Supprimer ${membre.prenom} ?`, 'Supprimer')) await ctx.depot.supprimerMembre(membre.id);
     }));
     return el('tr', {},
