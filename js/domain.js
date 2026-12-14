@@ -102,17 +102,19 @@ export function normaliserParts(parts, prixCentimes, donateurs) {
 
 const CHAMPS = ['libelle', 'prixCentimes', 'imageUrl', 'payeurId', 'beneficiaires', 'donateurs', 'parts'];
 // Forme comparable : l'ordre des identifiants ne compte pas.
-const empreinte = (cadeau) => JSON.stringify(CHAMPS.map((champ) => {
-  const v = cadeau[champ] ?? null;
+const empreinte = (objet, champs) => JSON.stringify(champs.map((champ) => {
+  const v = objet[champ] ?? null;
   if (Array.isArray(v)) return [...v].sort();
   return v && typeof v === 'object' ? Object.entries(v).sort() : v;
 }));
 
 // Ce qu'il est advenu d'un cadeau depuis l'ouverture de sa fiche : 'supprime', 'modifie' ou null.
-export function changeDepuis(ouvert, courant) {
+const comparer = (champs) => (ouvert, courant) => {
   if (!courant) return 'supprime';
-  return empreinte(ouvert) === empreinte(courant) ? null : 'modifie';
-}
+  return empreinte(ouvert, champs) === empreinte(courant, champs) ? null : 'modifie';
+};
+export const changeDepuis = comparer(CHAMPS);
+export const changeEvenement = comparer(['nom', 'date', 'beneficiaires', 'donateurs']);
 
 export function validerCadeau(cadeau, evenement, parents) {
   const { libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts } = cadeau;

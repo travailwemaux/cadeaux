@@ -1,6 +1,6 @@
 // Fenêtre « Nouvel événement » ou « Modifier l’événement ».
 import { el, zoneErreur, executer, confirmer, ouvrirFenetre } from '../dom.js';
-import { validerEvenement, retraitsImpossibles, parentsDe } from '../domain.js';
+import { validerEvenement, retraitsImpossibles, parentsDe, changeEvenement } from '../domain.js';
 import { trierParPrenom, prenomDe } from './commun.js';
 import { rond } from './portrait.js';
 
@@ -45,9 +45,15 @@ export function ouvrirFenetreEvenement(ctx, evenement) {
           const erreurs = validerEvenement(donnees, ctx.etat.membres);
           if (erreurs.length) throw new Error(erreurs.join(' '));
           if (evenement) {
-            const courant = ctx.etat.evenements.find((x) => x.id === id);
-            if (!courant) throw new Error('Cet événement vient d’être supprimé.');
             const { cadeaux, reglements } = await ctx.depot.lireUtilisations();
+            // Lu après l'attente : l'autre parent a pu écrire entre-temps.
+            const courant = ctx.etat.evenements.find((x) => x.id === id);
+            const change = changeEvenement(evenement, courant);
+            if (change === 'supprime') throw new Error('Cet événement vient d’être supprimé.');
+            // Un essai resté en attente figure déjà dans la liste : ce n'est pas une modification d'un autre.
+            if (change === 'modifie' && changeEvenement(donnees, courant)) {
+              throw new Error('Cet événement a été modifié entre-temps. Fermez la fenêtre puis rouvrez-la.');
+            }
             const bloques = retraitsImpossibles(courant, donnees, cadeaux, reglements, parents);
             if (bloques.length) {
               throw new Error(`Retrait impossible, il y a des cadeaux ou des remboursements pour : ${bloques.map((b) => prenomDe(ctx, b)).join(', ')}.`);

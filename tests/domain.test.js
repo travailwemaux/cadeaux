@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parsePrix, formatEuros, partager, membreIdDepuisPrenom, prenomPris, validerCadeau, membreUtilise,
-  retraitsImpossibles, problemeRoles, parentsDe, validerEvenement, partsDe, normaliserParts, changeDepuis,
+  retraitsImpossibles, problemeRoles, parentsDe, validerEvenement, partsDe, normaliserParts, changeDepuis, changeEvenement,
   erreurMembre, initiale, teinte, validerIdee,
 } from '../js/domain.js';
 
@@ -153,4 +153,12 @@ test('rond sans photo : initiale et couleur stable', () => {
   assert.equal(initiale(''), '?');
   assert.equal(teinte('leo'), teinte('leo'));
   assert.ok([0, 1, 2, 3].includes(teinte('mamie')));
+});
+
+test('événement modifié ou supprimé depuis l’ouverture de sa fenêtre', () => {
+  const ouvert = { id: 'n', nom: 'Noël', date: null, beneficiaires: ['leo', 'julie'], donateurs: ['sacha'] };
+  assert.equal(changeEvenement(ouvert, { ...ouvert, beneficiaires: ['julie', 'leo'] }), null);
+  assert.equal(changeEvenement(ouvert, { ...ouvert, donateurs: ['sacha', 'papi'] }), 'modifie');
+  assert.equal(changeEvenement(ouvert, { ...ouvert, date: '2026-12-25' }), 'modifie');
+  assert.equal(changeEvenement(ouvert, undefined), 'supprime');
 });
