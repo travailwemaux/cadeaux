@@ -1,11 +1,11 @@
 // Page d'un événement : les cadeaux en cartes, rangés par personne qui reçoit.
 import { el } from '../dom.js';
-import { COMMUN, formatEuros, problemeRoles } from '../domain.js';
+import { COMMUN, formatEuros } from '../domain.js';
 import { totauxEvenement } from '../totaux.js';
-import { suivre, prenomDe, dateFr } from './commun.js';
+import { suivre, prenomDe } from './commun.js';
 import { rond } from './portrait.js';
 import { carte } from './carte.js';
-import { ouvrirFenetreEvenement } from './evenement-fenetre.js';
+import { enteteEvenement, evenementAbsent } from './entete-evenement.js';
 import { ouvrirAjout } from './cadeau-ajout.js';
 import { ouvrirFenetreCadeau } from './cadeau-fenetre.js';
 
@@ -34,14 +34,12 @@ export function afficher(racine, ctx, { id }) {
   return suivre(ctx, () => {
     const evenement = ctx.etat.evenements.find((e) => e.id === id);
     if (!evenement) {
-      page.replaceChildren(el('p', {}, 'Cet événement n’existe plus.'),
-        el('a', { href: '#/evenements' }, 'Retour aux événements'));
+      page.replaceChildren(...evenementAbsent());
       return;
     }
     const cadeaux = ctx.etat.cadeaux.filter((c) => c.evenementId === id);
     const parId = new Map(cadeaux.map((c) => [c.id, c]));
     const t = totauxEvenement(evenement, cadeaux);
-    const probleme = problemeRoles(ctx.etat.roles, ctx.etat.membres);
 
     const donateurs = Object.entries(t.parDonateur).filter(([, c]) => c.total || c.sansPrix)
       .map(([d, c]) => `${prenomDe(ctx, d)} ${montant(c)}`);
@@ -63,13 +61,7 @@ export function afficher(racine, ctx, { id }) {
     };
 
     page.replaceChildren(...[
-      el('div', { class: 'titre' },
-        el('div', {}, el('h1', {}, evenement.nom), evenement.date && el('span', { class: 'discret' }, dateFr(evenement.date))),
-        el('button', { type: 'button', class: 'secondaire', onclick: () => ouvrirFenetreEvenement(ctx, evenement) }, 'Modifier')),
-      el('div', { class: 'onglets' },
-        el('span', { class: 'actif' }, 'Cadeaux'),
-        el('span', {}, 'Dépenses et remboursements ', el('small', {}, 'bientôt'))),
-      probleme && el('p', { class: 'alerte' }, probleme),
+      ...enteteEvenement(ctx, evenement, 'cadeaux'),
       el('p', { class: 'resume' }, el('strong', {}, `Total ${montant(t)}`),
         donateurs.length > 0 && ` · De : ${donateurs.join(' · ')}`),
       ...t.sections.map(section),

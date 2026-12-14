@@ -163,9 +163,8 @@ legend { padding: 0; font-size: .9rem; font-weight: 600; }
 .onglets {
   display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; padding: 4px; border-radius: 22px; background: #eef0f4;
 }
-.onglets > span { padding: .35rem 1rem; border-radius: 18px; color: var(--discret); font-weight: 600; }
-.onglets .actif { background: var(--carte); color: var(--texte); }
-.onglets small { font-weight: 400; }
+.onglets > a { display: flex; align-items: center; min-height: 36px; padding: .25rem 1rem; border-radius: 18px; color: var(--discret); font-weight: 600; text-decoration: none; }
+.onglets > a[aria-current] { background: var(--carte); color: var(--texte); }
 .resume { overflow-wrap: anywhere; }
 button.ajout {
   min-height: 12rem; padding: 1rem; border: 2px dashed #cfcde9; border-radius: 16px; background: transparent;
@@ -185,3 +184,9 @@ button.choix-idee {
 .choix-idee img, .choix-idee .sans-image { flex: none; width: 44px; height: 44px; object-fit: contain; }
 .choix-idee .sans-image { display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
 .choix-idee .nom { flex: 1; min-width: 0; }
+
+/* Dépenses et remboursements */
+.etroit { max-width: 42rem; }
+.etroit h2 { margin: 1.5rem 0 .75rem; }
+.ligne-argent { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .6rem; padding: .8rem 1rem; }
+.ligne-argent .texte { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }

@@ -7,11 +7,13 @@ import * as membres from './views/membres.js';
 import * as idees from './views/idees.js';
 import * as evenements from './views/evenements.js';
 import * as evenement from './views/evenement.js';
+import * as depenses from './views/depenses.js';
 
 // [adresse, vue, entrée du menu]
 const ROUTES = [
   [/^evenements$/, evenements, 'evenements'],
   [/^evenements\/(?<id>[^/]+)$/, evenement, 'evenements'],
+  [/^evenements\/(?<id>[^/]+)\/depenses$/, depenses, 'evenements'],
   [/^idees$/, idees, 'idees'],
   [/^membres$/, membres, 'membres'],
 ];
