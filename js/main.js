@@ -1,7 +1,6 @@
 import { configuration } from './config.js';
 import { creerDepot } from './data.js';
 import { el, messageErreur } from './dom.js';
-import { problemeRoles, comptesDe } from './domain.js';
 import * as login from './views/login.js';
 import * as evenements from './views/evenements.js';
 import * as evenementForm from './views/evenement-form.js';
@@ -82,22 +81,8 @@ function ouvrirSession(depot, session) {
       racine.prepend(el('p', { class: 'alerte', role: 'alert' }, messageErreur(erreur)));
     },
   };
-  // Si un rôle a été ajouté ou corrigé dans la console, les cadeaux déjà saisis doivent suivre.
-  let comptesAppliques = null;
-  const resynchroniser = () => {
-    if (!etat.membres || !etat.roles || problemeRoles(etat.roles, etat.membres)) return;
-    const liste = comptesDe(etat.roles);
-    const cle = JSON.stringify(liste);
-    if (cle === comptesAppliques) return;
-    comptesAppliques = cle;
-    depot.resynchroniserVisibilite(session, liste).catch((erreur) => {
-      comptesAppliques = null;
-      ctx?.signalerErreur(erreur);
-    });
-  };
   const recevoir = (cle) => (liste) => {
     etat[cle] = liste;
-    resynchroniser();
     [...abonnes].forEach((fn) => fn());
   };
   arretsDonnees = [

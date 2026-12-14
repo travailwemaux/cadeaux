@@ -7,9 +7,11 @@ import {
   getFirestore, connectFirestoreEmulator, terminate, collection, doc, getDoc,
   getDocsFromServer, setDoc, deleteDoc, writeBatch, query, where, onSnapshot,
 } from 'firebase/firestore';
-import { visiblePour, cadeauxMalMarques } from './domain.js';
+import { COMMUN } from './domain.js';
 
 const avecId = (document) => ({ id: document.id, ...document.data() });
+// D'anciens documents peuvent ne pas avoir ces listes : ils ne doivent pas bloquer l'écran.
+const avecListes = (x) => ({ ...x, enfants: x.enfants ?? [], participants: x.participants ?? [] });
 
 export function creerDepot({
   firebase, emulateurs, enLigne = () => true, nom, portFirestore = 8080, delaiEcriture = 10000,
@@ -24,11 +26,11 @@ export function creerDepot({
 
   // Sans serveur, Firestore rend d'abord une liste vide tirée du cache : on ne l'affiche pas,
   // sinon l'écran annoncerait « Tout est réglé » à tort.
-  const observer = (requete, rappel, surErreur) => {
+  const observer = (requete, rappel, surErreur, adapter = (x) => x) => {
     let precedent = null;
     return onSnapshot(requete, { includeMetadataChanges: true }, (resultat) => {
       if (resultat.metadata.fromCache && resultat.empty) return;
-      const liste = resultat.docs.map(avecId);
+      const liste = resultat.docs.map(avecId).map(adapter);
       const empreinte = JSON.stringify(liste);
       if (empreinte === precedent) return;
       precedent = empreinte;
@@ -46,13 +48,8 @@ export function creerDepot({
   // Les contrôles avant suppression doivent lire le serveur, pas un cache vide.
   const lire = (requete) => borner(getDocsFromServer(requete));
 
-  // Chacun ne demande que ce que les règles l'autorisent à lire : les cadeaux qui ne lui sont pas
-  // destinés et les remboursements qui le concernent. L'événement est filtré ici (pas d'index composite).
-  const mesCadeaux = (session) =>
-    query(collection(db, 'cadeaux'), where('visiblePour', 'array-contains', session.membreId));
-  const mesReglements = (session) =>
-    query(collection(db, 'reglements'), where('parties', 'array-contains', session.membreId));
-  const deLEvenement = (evenementId) => (liste) => liste.filter((x) => x.evenementId === evenementId);
+  const de = (nomCollection, evenementId) =>
+    query(collection(db, nomCollection), where('evenementId', '==', evenementId));
 
   // Hors ligne, Firestore garderait l'écriture en attente sans rien dire.
   const exigerReseau = () => {
@@ -89,75 +86,55 @@ export function creerDepot({
     },
 
     observerMembres: (rappel, surErreur) => observer(collection(db, 'membres'), rappel, surErreur),
-    observerEvenements: (rappel, surErreur) => observer(collection(db, 'evenements'), rappel, surErreur),
+    observerEvenements: (rappel, surErreur) => observer(collection(db, 'evenements'), rappel, surErreur, avecListes),
     observerRoles: (rappel, surErreur) => observer(collection(db, 'roles'), rappel, surErreur),
-
-    observerCadeaux(session, evenementId, rappel, surErreur) {
-      const filtrer = deLEvenement(evenementId);
-      return observer(mesCadeaux(session), (liste) => rappel(filtrer(liste)), surErreur);
-    },
-
-    observerReglements(session, evenementId, rappel, surErreur) {
-      const filtrer = deLEvenement(evenementId);
-      return observer(mesReglements(session), (liste) => rappel(filtrer(liste)), surErreur);
-    },
+    observerCadeaux: (evenementId, rappel, surErreur) =>
+      observer(de('cadeaux', evenementId), rappel, surErreur, avecListes),
+    observerReglements: (evenementId, rappel, surErreur) =>
+      observer(de('reglements', evenementId), rappel, surErreur),
 
     nouvelId: (nomCollection) => doc(collection(db, nomCollection)).id,
 
     // « merge » : corriger un prénom ne doit pas effacer la marque « reference ».
-    async enregistrerMembre(id, { prenom }) {
+    async enregistrerMembre(id, { prenom, type }) {
       exigerReseau();
-      await borner(setDoc(doc(db, 'membres', id), { prenom }, { merge: true }));
+      await borner(setDoc(doc(db, 'membres', id), { prenom, type }, { merge: true }));
     },
-    enregistrerEvenement: (id, { nom: titre, date, participants }) =>
-      enregistrer('evenements', id, { nom: titre, date, participants }),
+    enregistrerEvenement: (id, { nom: titre, date, enfants, participants }) =>
+      enregistrer('evenements', id, { nom: titre, date, enfants, participants }),
 
-    // « aMarquer » : membres cités par le cadeau. On les marque, car l'autre parent ne verra
-    // peut-être pas ce cadeau et ne doit pas pouvoir les supprimer.
-    async enregistrerCadeau(id, donnees, comptes, aMarquer = []) {
+    // « aMarquer » : membres cités par le cadeau, qu'on ne pourra plus supprimer.
+    async enregistrerCadeau(id, cadeau, aMarquer = []) {
       exigerReseau();
+      const { evenementId, libelle, prixCentimes, imageUrl, payeurId, enfants, participants, parts } = cadeau;
       const lot = writeBatch(db);
-      lot.set(doc(db, 'cadeaux', id), { ...donnees, visiblePour: visiblePour(donnees, comptes) });
-      aMarquer.forEach((membreId) => lot.set(doc(db, 'membres', membreId), { reference: true }, { merge: true }));
+      lot.set(doc(db, 'cadeaux', id),
+        { evenementId, libelle, prixCentimes, imageUrl, payeurId, enfants, participants, parts });
+      aMarquer.filter((membreId) => membreId !== COMMUN).forEach((membreId) =>
+        lot.set(doc(db, 'membres', membreId), { reference: true }, { merge: true }));
       await borner(lot.commit());
     },
     enregistrerReglement: (id, { evenementId, deId, aId, montantCentimes }) =>
-      enregistrer('reglements', id, {
-        evenementId, deId, aId, montantCentimes, parties: [deId, aId], date: new Date().toISOString(),
-      }),
+      enregistrer('reglements', id, { evenementId, deId, aId, montantCentimes, date: new Date().toISOString() }),
 
     supprimerMembre: (id) => supprimer('membres', id),
     supprimerCadeau: (id) => supprimer('cadeaux', id),
     supprimerReglement: (id) => supprimer('reglements', id),
 
-    // Les cadeaux destinés à celui qui supprime restent en base, mais sans événement ils sont invisibles.
-    async supprimerEvenement(session, id) {
+    async supprimerEvenement(id) {
       exigerReseau();
       const lot = writeBatch(db);
-      for (const requete of [mesCadeaux(session), mesReglements(session)]) {
-        const lies = await lire(requete);
-        lies.forEach((d) => { if (d.data().evenementId === id) lot.delete(d.ref); });
+      for (const nomCollection of ['cadeaux', 'reglements']) {
+        (await lire(de(nomCollection, id))).forEach((d) => lot.delete(d.ref));
       }
       lot.delete(doc(db, 'evenements', id));
       await borner(lot.commit());
     },
 
-    // Remet la liste des comptes autorisés en accord avec les rôles actuels.
-    async resynchroniserVisibilite(session, comptes) {
-      exigerReseau();
-      const visibles = await lire(mesCadeaux(session));
-      const aCorriger = cadeauxMalMarques(visibles.docs.map(avecId), comptes);
-      if (aCorriger.length) {
-        const lot = writeBatch(db);
-        aCorriger.forEach((c) => lot.update(doc(db, 'cadeaux', c.id), { visiblePour: c.visiblePour }));
-        await borner(lot.commit());
-      }
-      return aCorriger.length;
-    },
-
-    async lireUtilisations(session) {
-      const [cadeaux, reglements] = await Promise.all([mesCadeaux(session), mesReglements(session)].map(lire));
-      return { cadeaux: cadeaux.docs.map(avecId), reglements: reglements.docs.map(avecId) };
+    async lireUtilisations() {
+      const [cadeaux, reglements] = await Promise.all(
+        ['cadeaux', 'reglements'].map((nomCollection) => lire(collection(db, nomCollection))));
+      return { cadeaux: cadeaux.docs.map(avecId).map(avecListes), reglements: reglements.docs.map(avecId) };
     },
 
     async fermer() {

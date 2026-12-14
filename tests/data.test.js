@@ -47,12 +47,11 @@ const connecter = async (d, email) => {
   return session;
 };
 
-const tousLesCadeaux = async () => (await admin.lireUtilisations(sessionAdmin)).cadeaux;
-const COMPTES = ['alix', 'sacha'];
+const tousLesCadeaux = async () => (await admin.lireUtilisations()).cadeaux;
 
 const cadeau = (o = {}) => ({
-  evenementId: 'noel', libelle: 'Lego', beneficiaireId: 'noe', prixCentimes: 4500,
-  imageUrl: null, acheteurId: 'sacha', rembourseurs: ['alix'], ...o,
+  evenementId: 'noel', libelle: 'Lego', prixCentimes: 4500, imageUrl: null, payeurId: 'commun',
+  enfants: ['leo'], participants: ['rosa'], parts: null, ...o,
 });
 
 before(async () => {
@@ -102,100 +101,93 @@ test('un mauvais mot de passe est rejeté', async () => {
 });
 
 test('membres et événements se partagent ; corriger un prénom garde la marque « utilisé »', async () => {
-  for (const [id, prenom] of [['noe', 'Noé'], ['sacha', 'Sacha'], ['alix', 'Alix'], ['rosa', 'Rosa']]) {
-    await admin.enregistrerMembre(id, { prenom });
+  for (const [id, prenom, type] of [['leo', 'Léo', 'enfant'], ['sacha', 'Sacha', 'adulte'], ['rosa', 'Rosa', 'adulte']]) {
+    await admin.enregistrerMembre(id, { prenom, type });
   }
-  await admin.enregistrerEvenement('noel', { nom: 'Noël', date: null, participants: ['noe', 'alix', 'sacha'] });
-  await lecteur.enregistrerCadeau('marque', cadeau({ rembourseurs: ['rosa'] }), COMPTES, ['noe', 'rosa', 'sacha']);
-  await lecteur.enregistrerMembre('rosa', { prenom: 'Rosy' });
+  await admin.enregistrerEvenement('noel', { nom: 'Noël', date: null, enfants: ['leo'], participants: ['rosa', 'sacha'] });
+  await lecteur.enregistrerCadeau('marque', cadeau(), ['leo', 'rosa', 'commun']);
+  await lecteur.enregistrerMembre('rosa', { prenom: 'Rosy', type: 'adulte' });
   const membres = await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => l.some((m) => m.prenom === 'Rosy'));
   assert.equal(membres.find((m) => m.id === 'rosa').reference, true);
-  assert.equal(membres.find((m) => m.id === 'alix').reference, undefined);
+  assert.equal(membres.find((m) => m.id === 'leo').reference, true);
+  assert.equal(membres.find((m) => m.id === 'sacha').reference, undefined);
+  assert.ok(!membres.some((m) => m.id === 'commun'));
   const roles = await attendre((cb, ko) => lecteur.observerRoles(cb, ko), (l) => l.length === 2);
-  assert.deepEqual(roles.map((r) => r.membreId).sort(), COMPTES);
+  assert.deepEqual(roles.map((r) => r.membreId).sort(), ['alix', 'sacha']);
   await lecteur.supprimerCadeau('marque');
 });
 
-const voit = (d, session, evenement, attendus) => attendre(
-  (cb, ko) => d.observerCadeaux(session, evenement, cb, ko),
+const voit = (d, evenement, attendus) => attendre(
+  (cb, ko) => d.observerCadeaux(evenement, cb, ko),
   (l) => l.map((c) => c.id).sort().join() === attendus);
 
-test('chacun voit les cadeaux de l’autre, jamais les siens', async () => {
-  await lecteur.enregistrerCadeau('pourSacha', cadeau({ beneficiaireId: 'sacha', acheteurId: 'alix', rembourseurs: [] }), COMPTES);
-  await admin.enregistrerCadeau('pourAlix', cadeau({ beneficiaireId: 'alix', rembourseurs: [] }), COMPTES);
-  await admin.enregistrerCadeau('commun', cadeau({ rembourseurs: [] }), COMPTES);
-  await voit(admin, sessionAdmin, 'noel', 'commun,pourAlix');
-  await voit(lecteur, sessionLecteur, 'noel', 'commun,pourSacha');
-  // Un cadeau réattribué disparaît chez son nouveau bénéficiaire.
-  await admin.enregistrerCadeau('commun', cadeau({ beneficiaireId: 'alix', rembourseurs: [] }), COMPTES);
-  await voit(lecteur, sessionLecteur, 'noel', 'pourSacha');
+test('les deux parents voient les mêmes cadeaux, événement par événement', async () => {
+  await admin.enregistrerCadeau('un', cadeau());
+  await lecteur.enregistrerCadeau('deux', cadeau({ libelle: 'Vélo' }));
+  await admin.enregistrerCadeau('ailleurs', cadeau({ evenementId: 'anniv' }));
+  await voit(admin, 'noel', 'deux,un');
+  await voit(lecteur, 'noel', 'deux,un');
+});
+
+test('d’anciens documents sans listes sont lus avec des listes vides', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'evenements/vieux'), { nom: 'Vieux', date: null, participants: ['rosa'] });
+    await setDoc(doc(ctx.firestore(), 'cadeaux/vieux'), { evenementId: 'vieux', libelle: 'x', beneficiaireId: 'leo' });
+  });
+  const evs = await attendre((cb, ko) => admin.observerEvenements(cb, ko), (l) => l.some((e) => e.id === 'vieux'));
+  assert.deepEqual(evs.find((e) => e.id === 'vieux').enfants, []);
+  const [vieux] = await attendre((cb, ko) => admin.observerCadeaux('vieux', cb, ko), (l) => l.length === 1);
+  assert.deepEqual([vieux.enfants, vieux.participants], [[], []]);
+  await admin.supprimerEvenement('vieux');
 });
 
 test('enregistrer deux fois avec le même id ne crée qu’un document', async () => {
   const id = admin.nouvelId('cadeaux');
-  await Promise.all([admin.enregistrerCadeau(id, cadeau(), COMPTES), admin.enregistrerCadeau(id, cadeau(), COMPTES)]);
+  await Promise.all([admin.enregistrerCadeau(id, cadeau()), admin.enregistrerCadeau(id, cadeau())]);
   assert.equal((await tousLesCadeaux()).filter((c) => c.id === id).length, 1);
-  const paiement = { evenementId: 'noel', deId: 'alix', aId: 'sacha', montantCentimes: 100 };
+  const paiement = { evenementId: 'noel', deId: 'rosa', aId: 'commun', montantCentimes: 100 };
   const idR = admin.nouvelId('reglements');
   await Promise.all([admin.enregistrerReglement(idR, paiement), admin.enregistrerReglement(idR, paiement)]);
-  const { reglements } = await admin.lireUtilisations(sessionAdmin);
+  const { reglements } = await admin.lireUtilisations();
   assert.equal(reglements.filter((r) => r.id === idR).length, 1);
+  assert.match(reglements[0].date, /^\d{4}-\d{2}-\d{2}T/);
 });
 
 test('hors ligne, l’écriture est refusée et rien n’est créé', async () => {
   const avant = (await tousLesCadeaux()).length;
-  await assert.rejects(horsLigne.enregistrerCadeau('hl', cadeau(), COMPTES), /Pas de connexion/);
-  await assert.rejects(horsLigne.supprimerCadeau('pourAlix'), /Pas de connexion/);
-  await assert.rejects(horsLigne.supprimerEvenement(sessionAdmin, 'noel'), /Pas de connexion/);
+  await assert.rejects(horsLigne.enregistrerCadeau('hl', cadeau()), /Pas de connexion/);
+  await assert.rejects(horsLigne.supprimerCadeau('un'), /Pas de connexion/);
+  await assert.rejects(horsLigne.supprimerEvenement('noel'), /Pas de connexion/);
   assert.equal((await tousLesCadeaux()).length, avant);
 });
 
-test('chacun ne reçoit que les remboursements de l’événement qui le concernent', async () => {
-  const r = (deId, aId, evenementId) => ({ evenementId, deId, aId, montantCentimes: 500 });
-  await admin.enregistrerReglement('aNous', r('alix', 'sacha', 'noel'));
-  await admin.enregistrerReglement('tiers', r('rosa', 'sacha', 'noel'));
-  await admin.enregistrerReglement('ailleurs', r('alix', 'sacha', 'anniv'));
-  const vus = await attendre(
-    (cb, ko) => lecteur.observerReglements(sessionLecteur, 'noel', cb, ko),
-    (l) => l.some((x) => x.id === 'aNous'));
-  assert.ok(!vus.some((x) => ['tiers', 'ailleurs'].includes(x.id)));
-  assert.deepEqual(vus.find((x) => x.id === 'aNous').parties, ['alix', 'sacha']);
-});
-
-test('supprimer un événement supprime ce qui est visible, sans toucher aux autres', async () => {
-  await admin.enregistrerCadeau('autre', cadeau({ evenementId: 'anniv' }), COMPTES);
-  await admin.supprimerEvenement(sessionAdmin, 'noel');
-  const { cadeaux, reglements } = await admin.lireUtilisations(sessionAdmin);
-  assert.deepEqual(cadeaux.map((c) => c.id), ['autre']);
-  assert.deepEqual(reglements.map((x) => x.id), ['ailleurs']);
+test('supprimer un événement efface ses cadeaux et remboursements, pas les autres', async () => {
+  const r = (evenementId) => ({ evenementId, deId: 'rosa', aId: 'sacha', montantCentimes: 500 });
+  await admin.enregistrerReglement('ici', r('noel'));
+  await admin.enregistrerReglement('labas', r('anniv'));
+  await admin.supprimerEvenement('noel');
+  const { cadeaux, reglements } = await admin.lireUtilisations();
+  assert.deepEqual(cadeaux.map((c) => c.id), ['ailleurs']);
+  assert.deepEqual(reglements.map((x) => x.id), ['labas']);
 });
 
 test('supprimer un membre, un cadeau et un règlement', async () => {
-  await admin.supprimerCadeau('autre');
-  await admin.supprimerReglement('ailleurs');
-  await admin.supprimerMembre('noe');
-  assert.deepEqual(await admin.lireUtilisations(sessionAdmin), { cadeaux: [], reglements: [] });
-  await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => !l.some((m) => m.id === 'noe'));
-});
-
-test('un compte ajouté ou corrigé après coup reçoit les cadeaux des autres, pas les siens', async () => {
-  await admin.enregistrerCadeau('tot', cadeau({ evenementId: 'paques', rembourseurs: [] }), ['sacha']);
-  await admin.enregistrerCadeau('secret', cadeau({ evenementId: 'paques', beneficiaireId: 'alix', rembourseurs: [] }), ['sacha']);
-  assert.equal(await admin.resynchroniserVisibilite(sessionAdmin, COMPTES), 1);
-  await voit(lecteur, sessionLecteur, 'paques', 'tot');
-  assert.equal(await admin.resynchroniserVisibilite(sessionAdmin, COMPTES), 0);
+  await admin.supprimerCadeau('ailleurs');
+  await admin.supprimerReglement('labas');
+  await admin.supprimerMembre('leo');
+  assert.deepEqual(await admin.lireUtilisations(), { cadeaux: [], reglements: [] });
+  await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => !l.some((m) => m.id === 'leo'));
 });
 
 test('serveur injoignable : ni écriture silencieuse, ni liste prétendue vide', async () => {
   const loin = depot('injoignable', { portFirestore: 8089, delaiEcriture: 500 });
   const indisponible = (e) => e.code === 'unavailable';
-  await assert.rejects(loin.enregistrerCadeau('x', cadeau(), COMPTES), /Pas de connexion/);
+  await assert.rejects(loin.enregistrerCadeau('x', cadeau()), /Pas de connexion/);
   await assert.rejects(loin.supprimerCadeau('x'), /Pas de connexion/);
-  await assert.rejects(loin.lireUtilisations(sessionAdmin), indisponible);
-  await assert.rejects(loin.supprimerEvenement(sessionAdmin, 'paques'), indisponible);
-  await assert.rejects(loin.resynchroniserVisibilite(sessionAdmin, COMPTES), indisponible);
+  await assert.rejects(loin.lireUtilisations(), indisponible);
+  await assert.rejects(loin.supprimerEvenement('noel'), indisponible);
   const recus = [];
-  const arret = loin.observerCadeaux(sessionAdmin, 'paques', (l) => recus.push(l), () => {});
+  const arret = loin.observerCadeaux('noel', (l) => recus.push(l), () => {});
   await new Promise((r) => setTimeout(r, 1500));
   arret();
   assert.deepEqual(recus, []);

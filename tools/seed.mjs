@@ -32,10 +32,13 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   const poser = (chemin, donnees) => setDoc(doc(db, chemin), donnees);
   await poser(`roles/${parent1}`, { role: 'admin', membreId: 'sacha' });
   await poser(`roles/${parent2}`, { role: 'admin', membreId: 'alix' });
-  for (const [id, prenom] of [['sacha', 'Sacha'], ['alix', 'Alix'], ['noe', 'Noé'], ['lina', 'Lina'], ['rosa', 'Rosa']]) {
-    await poser(`membres/${id}`, { prenom });
+  for (const [id, prenom, type] of [['sacha', 'Sacha', 'adulte'], ['alix', 'Alix', 'adulte'],
+    ['mamie', 'Mamie', 'adulte'], ['leo', 'Léo', 'enfant'], ['julie', 'Julie', 'enfant']]) {
+    await poser(`membres/${id}`, { prenom, type });
   }
-  await poser('evenements/noel-2026', { nom: 'Noël 2026', date: '2026-12-25', participants: ['noe', 'lina', 'alix'] });
+  await poser('evenements/noel-2026', {
+    nom: 'Noël 2026', date: '2026-12-25', enfants: ['leo', 'julie'], participants: ['sacha', 'alix', 'mamie'],
+  });
 });
 await env.cleanup();
 console.log('Comptes d’essai : parent1@test.local et parent2@test.local');
