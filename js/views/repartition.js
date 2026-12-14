@@ -3,6 +3,7 @@ import { el } from '../dom.js';
 import { formatEuros } from '../domain.js';
 import { repartition } from '../totaux.js';
 import { suivre, prenomDe } from './commun.js';
+import { carte } from './carte.js';
 import { enteteEvenement, evenementAbsent } from './entete-evenement.js';
 import { ouvrirFenetreCadeau } from './cadeau-fenetre.js';
 
@@ -18,22 +19,22 @@ export function afficher(racine, ctx, { id }) {
     const parId = new Map(cadeaux.map((c) => [c.id, c]));
     const colonnes = [...t.donateurs].sort(parPrenom);
 
-    const bouton = ({ id: cadeauId, montant }) => {
+    // La carte des cadeaux, en petit : le prix affiché est la part du donateur pour cette personne.
+    const vignette = ({ id: cadeauId, montant }) => {
       const cadeau = parId.get(cadeauId);
-      const mentions = [
-        cadeau.donateurs.length > 1 && 'à plusieurs',
-        cadeau.beneficiaires.length > 1 && 'commun',
-        cadeau.payeurId ? 'acheté' : 'à acheter',
-      ].filter(Boolean);
-      return el('button', {
-        type: 'button', class: `case-cadeau ${cadeau.payeurId ? 'achete' : 'a-acheter'}`,
+      const mentions = [cadeau.donateurs.length > 1 && 'à plusieurs', cadeau.beneficiaires.length > 1 && 'commun']
+        .filter(Boolean);
+      const noeud = carte({ libelle: cadeau.libelle, prixCentimes: montant, imageUrl: cadeau.imageUrl }, {
         onclick: () => ouvrirFenetreCadeau(ctx, evenement, cadeau),
-      },
-      el('strong', {}, cadeau.libelle),
-      montant !== null && el('span', {}, formatEuros(montant)),
-      el('small', {}, mentions.join(' · ')));
+        pied: [
+          mentions.length > 0 && el('small', { class: 'discret' }, mentions.join(' · ')),
+          el('span', { class: `etat ${cadeau.payeurId ? 'achete' : 'a-acheter'}` }, cadeau.payeurId ? 'Acheté' : 'À acheter'),
+        ],
+      });
+      noeud.classList.add('compacte');
+      return noeud;
     };
-    const cellule = (liste) => el('td', {}, liste.length ? liste.map(bouton) : '—');
+    const cellule = (liste) => el('td', {}, liste.length ? liste.map(vignette) : '—');
 
     return el('div', { class: 'carte defilant large', tabindex: '0', role: 'region', 'aria-label': 'Répartition des cadeaux' },
       el('table', { class: 'repartition' },

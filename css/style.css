@@ -212,17 +212,21 @@ button.choix-idee {
 /* « overflow: hidden » des autres tableaux empêcherait la colonne des prénoms de rester fixe. */
 .repartition { overflow: visible; }
 .repartition th, .repartition td { padding: .6rem; vertical-align: top; }
-.repartition td { min-width: 9rem; }
+.repartition td { min-width: 9.5rem; }
 .repartition thead th { overflow-wrap: anywhere; }
 .repartition tbody th {
   position: sticky; left: 0; background: var(--carte); box-shadow: 1px 0 0 var(--bord);
   max-width: 8rem; color: var(--texte); font-size: .9rem; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere;
 }
-button.case-cadeau {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; max-width: 14rem; min-height: 0;
-  margin-bottom: .35rem; padding: .4rem .6rem; border: 0; border-radius: 12px; font-size: .85rem; font-weight: 400;
-  text-align: left; overflow-wrap: anywhere;
+button.carte-cadeau.compacte {
+  width: 9.5rem; gap: .3rem; margin-bottom: .5rem; padding: .4rem; border: 1px solid var(--bord); border-radius: 12px;
+  font-size: .85rem;
 }
-button.case-cadeau:last-child { margin-bottom: 0; }
-button.case-cadeau.achete { background: #d9efe3; color: #1f6b4a; }
-button.case-cadeau.a-acheter { background: #fff4d6; color: #8a5a00; }
+button.carte-cadeau.compacte:last-child { margin-bottom: 0; }
+.compacte .visuel { height: 3.75rem; border-radius: 8px; }
+.compacte .pied small { font-size: .72rem; }
+.compacte .sans-image { font-size: 1.5rem; }
+.compacte .prix { left: .3rem; bottom: .3rem; padding: 0 .45rem; font-size: .75rem; }
+.compacte .nom, .compacte .pied { padding: 0 .1rem; }
+.compacte .pied { gap: .2rem; font-size: .75rem; }
+.compacte .etat { font-size: .7rem; }
