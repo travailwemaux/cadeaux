@@ -28,37 +28,6 @@ export function partager(prixCentimes, rembourseurs) {
   return parts;
 }
 
-export function soldes(cadeaux, reglements) {
-  const paires = new Map(); // « a|b » avec a < b ; positif : a doit à b
-  const ajouter = (deId, aId, montant) => {
-    const [a, b, signe] = deId < aId ? [deId, aId, 1] : [aId, deId, -1];
-    const cle = JSON.stringify([a, b]);
-    paires.set(cle, (paires.get(cle) ?? 0) + signe * montant);
-  };
-  for (const { prixCentimes, acheteurId, rembourseurs } of cadeaux) {
-    if (!acheteurId || !prixCentimes) continue;
-    for (const [id, part] of Object.entries(partager(prixCentimes, rembourseurs))) {
-      if (id !== acheteurId) ajouter(id, acheteurId, part);
-    }
-  }
-  for (const { deId, aId, montantCentimes } of reglements) ajouter(aId, deId, montantCentimes);
-
-  return [...paires]
-    .filter(([, montant]) => montant !== 0)
-    .map(([cle, montant]) => {
-      const [a, b] = JSON.parse(cle);
-      return montant > 0
-        ? { deId: a, aId: b, montantCentimes: montant }
-        : { deId: b, aId: a, montantCentimes: -montant };
-    })
-    .sort((x, y) => x.deId.localeCompare(y.deId) || x.aId.localeCompare(y.aId));
-}
-
-export function lignesPour(liste, session) {
-  // Les dettes entre d'autres personnes pourraient révéler ses propres cadeaux.
-  return liste.filter((s) => s.deId === session.membreId || s.aId === session.membreId);
-}
-
 const sansAccents = (texte) => texte.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 export function membreIdDepuisPrenom(prenom, idsExistants) {
@@ -132,15 +101,8 @@ export function validerCadeau(cadeau, evenement, parents) {
 }
 
 // Identifiants de membre des comptes de l'application (les parents).
-export function comptesDe(roles) {
+export function parentsDe(roles) {
   return [...new Set(roles.filter((r) => r.role === 'admin').map((r) => r.membreId))].sort();
-}
-
-export const parentsDe = comptesDe;
-
-// Comptes autorisés à voir un cadeau : tous sauf son bénéficiaire.
-export function visiblePour(cadeau, comptes) {
-  return comptes.filter((id) => id !== cadeau.beneficiaireId);
 }
 
 const liensDe = ({ enfants = [], participants = [], payeurId }) => [...enfants, ...participants, payeurId];
@@ -165,29 +127,7 @@ export function retraitsImpossibles(evenement, { enfants, participants }, cadeau
   return retires.filter(utilise).sort();
 }
 
-export function grouperParBeneficiaire(cadeaux, membres) {
-  const prenoms = new Map(membres.map((m) => [m.id, m.prenom]));
-  const groupes = new Map();
-  for (const cadeau of cadeaux) {
-    if (!groupes.has(cadeau.beneficiaireId)) groupes.set(cadeau.beneficiaireId, []);
-    groupes.get(cadeau.beneficiaireId).push(cadeau);
-  }
-  return [...groupes]
-    .map(([id, liste]) => ({
-      id,
-      prenom: prenoms.get(id) ?? '?',
-      cadeaux: liste.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr')),
-    }))
-    .sort((a, b) => a.prenom.localeCompare(b.prenom, 'fr'));
-}
-
-export function phraseSolde({ deId, aId, montantCentimes }, session, nom) {
-  const montant = formatEuros(montantCentimes);
-  if (deId === session.membreId) return `Vous devez ${montant} à ${nom(aId)}`;
-  return `${nom(deId)} vous doit ${montant}`;
-}
-
-// Raison pour laquelle on ne peut pas saisir de cadeaux sans risquer de gâcher la surprise, ou null.
+// Raison pour laquelle on ne peut pas saisir de cadeaux sans fausser les comptes, ou null.
 export function problemeRoles(roles, membres) {
   const inconnus = roles.map((r) => r.role).filter((r) => r !== 'admin');
   if (inconnus.length) {
@@ -198,16 +138,8 @@ export function problemeRoles(roles, membres) {
   if (orphelins.length) {
     return `Un compte n’est relié à aucun membre (identifiant : ${orphelins.join(', ')}). Identifiants existants : ${[...existants].join(', ') || 'aucun'}. Ajoutez le membre manquant ou corrigez « membreId » dans la console Firebase.`;
   }
-  if (comptesDe(roles).length !== roles.length) {
+  if (parentsDe(roles).length !== roles.length) {
     return 'Deux comptes ont le même « membreId » : corrigez les rôles dans la console Firebase.';
   }
   return null;
-}
-
-// Cadeaux à réécrire, avec la liste corrigée des comptes qui peuvent les voir.
-export function cadeauxMalMarques(cadeaux, comptes) {
-  return cadeaux
-    .map((c) => ({ c, voulu: visiblePour(c, comptes) }))
-    .filter(({ c, voulu }) => [...(c.visiblePour ?? [])].sort().join() !== voulu.join())
-    .map(({ c, voulu }) => ({ ...c, visiblePour: voulu }));
 }

@@ -5,7 +5,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: var(--fond); color: var(--texte); }
-main { max-width: 32rem; margin: 0 auto; padding: 0 1rem calc(2rem + env(safe-area-inset-bottom)); }
+main { max-width: 80rem; margin: 0 auto; padding: 0 1rem calc(2rem + env(safe-area-inset-bottom)); }
 header { display: flex; align-items: center; gap: .5rem; padding: .75rem 0; }
 h1 { flex: 1; margin: 0; font-size: 1.3rem; overflow-wrap: anywhere; }
 h2 { margin: 1.25rem 0 .5rem; font-size: 1rem; color: var(--vert); }
@@ -46,3 +46,9 @@ legend { font-weight: 600; }
 dialog { width: min(90vw, 22rem); border: 1px solid var(--bord); border-radius: 14px; padding: 1.25rem; }
 dialog::backdrop { background: rgb(0 0 0 / .4); }
 dialog .ligne { justify-content: flex-end; margin: 1rem 0 0; }
+form, .etroit { max-width: 40rem; }
+.groupes { display: flex; flex-wrap: wrap; gap: 0 2rem; }
+.groupes fieldset { flex: 1; min-width: 16rem; }
+.part { display: flex; align-items: center; gap: .6rem; }
+.part .coche { flex: 1; }
+.part input[type="text"] { width: 8rem; }

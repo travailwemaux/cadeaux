@@ -1,6 +1,9 @@
 // Aides partagées par les écrans.
+import { COMMUN } from '../domain.js';
 
 export const prenomDe = (ctx, id) => ctx.etat.membres?.find((m) => m.id === id)?.prenom ?? '?';
+
+export const nomDe = (ctx, id) => (id === COMMUN ? 'Compte commun' : prenomDe(ctx, id));
 
 export const trierParPrenom = (membres) => [...membres].sort((a, b) => a.prenom.localeCompare(b.prenom, 'fr'));
 

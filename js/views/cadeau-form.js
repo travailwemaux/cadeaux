@@ -1,7 +1,14 @@
 import { el, entete, zoneErreur, executer, confirmer } from '../dom.js';
-import { parsePrix, formatEuros, validerCadeau, problemeRoles, comptesDe } from '../domain.js';
+import {
+  COMMUN, parsePrix, formatEuros, partager, partsDe, normaliserParts, validerCadeau, problemeRoles, parentsDe,
+} from '../domain.js';
 import { quandPret, trierParPrenom } from './commun.js';
 import { vignette } from './elements.js';
+
+// Prix en cours de saisie, ou null s'il est vide ou illisible.
+const prixSaisi = (texte) => {
+  try { return parsePrix(texte); } catch { return null; }
+};
 
 export function afficher(racine, ctx, { id, cadeau: idCadeau }) {
   let arretCadeaux = () => {};
@@ -10,14 +17,11 @@ export function afficher(racine, ctx, { id, cadeau: idCadeau }) {
   const formulaire = (evenement, existant) => {
     // Créé à l'ouverture : un double appui réécrit le même document.
     const idFinal = existant?.id ?? ctx.depot.nouvelId('cadeaux');
+    const parents = parentsDe(ctx.etat.roles);
     const membres = trierParPrenom(ctx.etat.membres);
     const erreur = zoneErreur();
 
     const libelle = el('input', { type: 'text', maxlength: 80, value: existant?.libelle ?? '' });
-    const beneficiaire = el('select', {},
-      el('option', { value: '' }, '— Choisir —'),
-      membres.filter((m) => evenement.participants.includes(m.id) && m.id !== ctx.session.membreId).map((m) => el('option', { value: m.id }, m.prenom)));
-    beneficiaire.value = existant?.beneficiaireId ?? '';
     const prix = el('input', {
       type: 'text', inputmode: 'decimal', placeholder: '45 €',
       value: existant?.prixCentimes ? formatEuros(existant.prixCentimes) : '',
@@ -31,27 +35,47 @@ export function afficher(racine, ctx, { id, cadeau: idCadeau }) {
     image.addEventListener('change', montrerImage);
     montrerImage();
 
-    const acheteur = el('select', {},
+    const option = (m) => el('option', { value: m.id }, m.prenom);
+    const payeur = el('select', {},
       el('option', { value: '' }, '— Personne (à acheter) —'),
-      membres.map((m) => el('option', { value: m.id }, m.prenom)));
-    acheteur.value = existant?.acheteurId ?? '';
-    const cases = membres.map((m) => {
-      const coche = el('input', { type: 'checkbox', checked: existant?.rembourseurs.includes(m.id) ?? false });
-      return { id: m.id, coche, ligne: el('label', { class: 'coche' }, coche, m.prenom) };
-    });
+      membres.filter((m) => parents.includes(m.id)).map(option),
+      el('option', { value: COMMUN }, 'Compte commun'),
+      membres.filter((m) => evenement.participants.includes(m.id) && !parents.includes(m.id)).map(option));
+    payeur.value = existant?.payeurId ?? '';
 
-    // Le bénéficiaire ne peut ni acheter ni rembourser son cadeau.
-    const exclure = () => {
-      const exclu = beneficiaire.value;
-      for (const option of acheteur.options) option.disabled = option.value !== '' && option.value === exclu;
-      if (exclu && acheteur.value === exclu) acheteur.value = '';
-      for (const c of cases) {
-        c.ligne.hidden = c.id === exclu;
-        if (c.id === exclu) c.coche.checked = false;
+    const coche = (m, liste) => el('input', { type: 'checkbox', checked: liste?.includes(m.id) ?? false });
+    const enfants = membres.filter((m) => evenement.enfants.includes(m.id))
+      .map((m) => ({ id: m.id, prenom: m.prenom, coche: coche(m, existant?.enfants) }));
+    const offrants = membres.filter((m) => evenement.participants.includes(m.id)).map((m) => ({
+      id: m.id,
+      prenom: m.prenom,
+      coche: coche(m, existant?.participants),
+      part: el('input', { type: 'text', inputmode: 'decimal', 'aria-label': `Part de ${m.prenom}` }),
+    }));
+    const choisis = (liste) => liste.filter((x) => x.coche.checked).map((x) => x.id);
+
+    // « modifiees » : l'utilisateur a saisi des parts différentes du partage égal.
+    let modifiees = Boolean(existant?.parts);
+    const information = el('p', { class: 'discret', role: 'status' });
+    const afficherParts = (parts) => {
+      for (const o of offrants) {
+        const montant = parts?.[o.id];
+        o.part.hidden = !o.coche.checked || !prixSaisi(prix.value);
+        o.part.value = !o.part.hidden && montant !== undefined ? formatEuros(montant) : '';
       }
     };
-    beneficiaire.addEventListener('change', exclure);
-    exclure();
+    const egaliser = () => {
+      information.textContent = modifiees ? 'Les parts sont redevenues égales.' : '';
+      modifiees = false;
+      const montant = prixSaisi(prix.value);
+      afficherParts(montant ? partager(montant, choisis(offrants)) : null);
+    };
+    prix.addEventListener('input', egaliser);
+    for (const o of offrants) {
+      o.coche.addEventListener('change', egaliser);
+      o.part.addEventListener('input', () => { modifiees = true; information.textContent = ''; });
+    }
+    afficherParts(existant ? partsDe(existant) : null);
 
     const bouton = el('button', { type: 'submit', class: 'large' }, 'Enregistrer');
     racine.append(
@@ -63,36 +87,49 @@ export function afficher(racine, ctx, { id, cadeau: idCadeau }) {
           executer(bouton, erreur, async () => {
             const probleme = problemeRoles(ctx.etat.roles, ctx.etat.membres);
             if (probleme) throw new Error(probleme);
+            const prixCentimes = parsePrix(prix.value);
+            const participants = choisis(offrants);
+            const saisies = modifiees && prixCentimes
+              ? Object.fromEntries(offrants.filter((o) => o.coche.checked).map((o) => [o.id, parsePrix(o.part.value)]))
+              : null;
             const donnees = {
               evenementId: id,
               libelle: libelle.value.trim(),
-              beneficiaireId: beneficiaire.value,
-              prixCentimes: parsePrix(prix.value),
+              prixCentimes,
               imageUrl: image.value.trim() || null,
-              acheteurId: acheteur.value || null,
-              rembourseurs: cases.filter((c) => c.coche.checked).map((c) => c.id),
+              payeurId: payeur.value || null,
+              enfants: choisis(enfants),
+              participants,
+              parts: normaliserParts(saisies, prixCentimes, participants),
             };
-            const erreurs = validerCadeau(donnees, evenement, ctx.session.membreId);
+            const erreurs = validerCadeau(donnees, evenement, parents);
             if (erreurs.length) throw new Error(erreurs.join(' '));
-            const cites = [donnees.beneficiaireId, donnees.acheteurId, ...donnees.rembourseurs];
+            const cites = [donnees.payeurId, ...donnees.enfants, ...donnees.participants];
             const aMarquer = ctx.etat.membres.filter((m) => !m.reference && cites.includes(m.id)).map((m) => m.id);
-            await ctx.depot.enregistrerCadeau(idFinal, donnees, comptesDe(ctx.etat.roles), aMarquer);
+            await ctx.depot.enregistrerCadeau(idFinal, donnees, aMarquer);
             ctx.naviguer(retour);
           });
         },
       },
       el('label', {}, 'Libellé', libelle),
-      el('label', {}, 'Pour', beneficiaire),
-      el('label', {}, 'Prix', prix),
+      el('label', {}, 'Prix (obligatoire si acheté)', prix),
+      el('label', {}, 'Payé par', payeur),
+      el('div', { class: 'groupes' },
+        el('fieldset', {}, el('legend', {}, 'Pour'),
+          enfants.map((c) => el('label', { class: 'coche' }, c.coche, c.prenom))),
+        el('fieldset', {}, el('legend', {}, 'Offert par'),
+          offrants.length
+            ? offrants.map((o) => el('div', { class: 'part' },
+              el('label', { class: 'coche' }, o.coche, o.prenom), o.part))
+            : el('p', { class: 'discret' }, 'Aucun participant dans cet événement.'))),
+      information,
       el('label', {}, 'Image (lien copié sur internet)', image),
       apercu,
-      el('label', {}, 'Acheté par', acheteur),
-      el('fieldset', {}, el('legend', {}, 'Remboursé par (à parts égales)'), cases.map((c) => c.ligne)),
       erreur,
       bouton));
 
     if (existant) {
-      const supprimer = el('button', { type: 'button', class: 'danger large' }, 'Supprimer le cadeau');
+      const supprimer = el('button', { type: 'button', class: 'danger large etroit' }, 'Supprimer le cadeau');
       supprimer.addEventListener('click', () => executer(supprimer, erreur, async () => {
         if (!await confirmer(`Supprimer « ${existant.libelle} » ?`, 'Supprimer')) return;
         await ctx.depot.supprimerCadeau(existant.id);
@@ -107,7 +144,7 @@ export function afficher(racine, ctx, { id, cadeau: idCadeau }) {
     if (!evenement) { ctx.naviguer('#/'); return; }
     if (idCadeau === 'nouveau') { formulaire(evenement, null); return; }
     let dessine = false;
-    arretCadeaux = ctx.depot.observerCadeaux(ctx.session, id, (liste) => {
+    arretCadeaux = ctx.depot.observerCadeaux(id, (liste) => {
       if (dessine) return;
       const existant = liste.find((c) => c.id === idCadeau);
       if (!existant) { ctx.naviguer(retour); return; }
