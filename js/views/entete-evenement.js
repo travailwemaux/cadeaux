@@ -1,10 +1,13 @@
-// En-tête commun aux deux onglets de la page d'un événement.
+// En-tête commun aux onglets de la page d'un événement.
 import { el } from '../dom.js';
 import { problemeRoles } from '../domain.js';
 import { dateFr } from './commun.js';
 import { ouvrirFenetreEvenement } from './evenement-fenetre.js';
 
-const ONGLETS = [['cadeaux', 'Cadeaux', ''], ['depenses', 'Dépenses et remboursements', '/depenses']];
+const ONGLETS = [
+  ['cadeaux', 'Cadeaux', ''], ['repartition', 'Répartition', '/repartition'],
+  ['depenses', 'Dépenses et remboursements', '/depenses'],
+];
 
 export function enteteEvenement(ctx, evenement, onglet) {
   const probleme = problemeRoles(ctx.etat.roles, ctx.etat.membres);

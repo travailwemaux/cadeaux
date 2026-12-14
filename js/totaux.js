@@ -106,3 +106,29 @@ export function evenementParDefaut(evenements, aujourdhui) {
   const dates = parDate.filter((e) => e.date);
   return dates.find((e) => e.date >= aujourdhui) ?? dates.at(-1) ?? parDate[0] ?? null;
 }
+
+// « Qui offre quoi à qui » : les cadeaux de chaque case, avec la part du donateur pour ce bénéficiaire.
+export function repartition(evenement, cadeaux) {
+  const beneficiaires = [...new Set([...evenement.beneficiaires, ...cadeaux.flatMap((c) => c.beneficiaires)])];
+  const donateurs = [...new Set([...evenement.donateurs, ...cadeaux.flatMap((c) => c.donateurs)])];
+  const lignes = beneficiaires.map((id) => ({
+    id, cases: Object.fromEntries(donateurs.map((d) => [d, []])), sansDonateur: [],
+  }));
+  const ligne = (id) => lignes.find((l) => l.id === id);
+
+  for (const cadeau of cadeaux) {
+    const pour = cadeau.beneficiaires;
+    const prix = cadeau.prixCentimes || null;
+    if (!cadeau.donateurs.length) {
+      const montants = prix && partager(prix, pour);
+      for (const b of pour) ligne(b).sansDonateur.push({ id: cadeau.id, montant: prix ? montants[b] : null });
+      continue;
+    }
+    const parts = partsDe(cadeau);
+    const montants = parts && repartir(parts, pour);
+    for (const b of pour) {
+      for (const d of cadeau.donateurs) ligne(b).cases[d].push({ id: cadeau.id, montant: montants ? montants[b][d] : null });
+    }
+  }
+  return { donateurs, lignes, avecSansDonateur: lignes.some((l) => l.sansDonateur.length > 0) };
+}

@@ -206,3 +206,23 @@ button.choix-idee {
 .croise .total, .croise tbody tr:last-child > * { font-weight: 700; }
 .taches { max-width: 48rem; margin: 0; padding: .9rem 1rem .9rem 2.2rem; line-height: 1.9; overflow-wrap: anywhere; }
 @media (max-width: 767px) { .chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Répartition */
+.defilant.large { max-width: 100%; }
+/* « overflow: hidden » des autres tableaux empêcherait la colonne des prénoms de rester fixe. */
+.repartition { overflow: visible; }
+.repartition th, .repartition td { padding: .6rem; vertical-align: top; }
+.repartition td { min-width: 9rem; }
+.repartition thead th { overflow-wrap: anywhere; }
+.repartition tbody th {
+  position: sticky; left: 0; z-index: 1; background: var(--carte); box-shadow: 1px 0 0 var(--bord);
+  max-width: 8rem; color: var(--texte); font-size: .9rem; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere;
+}
+button.case-cadeau {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; max-width: 14rem; min-height: 0;
+  margin-bottom: .35rem; padding: .4rem .6rem; border: 0; border-radius: 12px; font-size: .85rem; font-weight: 400;
+  text-align: left; overflow-wrap: anywhere;
+}
+button.case-cadeau:last-child { margin-bottom: 0; }
+button.case-cadeau.achete { background: #d9efe3; color: #1f6b4a; }
+button.case-cadeau.a-acheter { background: #fff4d6; color: #8a5a00; }

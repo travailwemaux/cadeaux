@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { repartir, totauxEvenement, croiser, evenementParDefaut } from '../js/totaux.js';
+import { repartir, totauxEvenement, croiser, evenementParDefaut, repartition } from '../js/totaux.js';
 
 const ev = { beneficiaires: ['leo', 'julie'], donateurs: ['nicolas', 'charlotte', 'mamie'] };
 const g = (id, prixCentimes, beneficiaires, donateurs) => ({ id, prixCentimes, beneficiaires, donateurs, parts: null });
@@ -60,4 +60,15 @@ test('événement affiché par défaut', () => {
   assert.equal(defaut(e('vieux', '2025-12-25'), e('recent', '2026-06-01'), e('libre', null)), 'recent');
   assert.equal(defaut(e('b', null), e('a', null)), 'a');
   assert.equal(defaut(), null);
+});
+
+test('répartition : qui offre quoi à qui', () => {
+  const t = repartition(ev, [...cadeaux, g('seul', 101, ['leo', 'julie'], [])]);
+  const ligne = (id) => t.lignes.find((l) => l.id === id);
+  assert.deepEqual(t.donateurs, ['nicolas', 'charlotte', 'mamie']);
+  assert.deepEqual(ligne('leo').cases.nicolas, [{ id: 'lego', montant: 4500 }, { id: 'jeu', montant: 3000 }]);
+  assert.deepEqual(ligne('julie').cases.nicolas, [{ id: 'jeu', montant: 3000 }]);
+  assert.deepEqual(ligne('leo').sansDonateur, [{ id: 'livre', montant: null }, { id: 'seul', montant: 50 }]);
+  assert.deepEqual(ligne('julie').sansDonateur, [{ id: 'seul', montant: 51 }]);
+  assert.equal(t.avecSansDonateur, true);
 });
