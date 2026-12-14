@@ -18,7 +18,10 @@ export function afficher(racine, ctx) {
     const evenement = cadeau && ctx.etat.evenements.find((e) => e.id === cadeau.evenementId);
     const payeur = cadeau ? cadeau.payeurId : idee.payeurId;
     return [
-      payeur && el('span', { class: 'discret' }, `Acheteur : ${payeur === COMMUN ? 'compte commun' : prenomDe(ctx, payeur)}`),
+      // L'icône remplace le mot « Acheteur », qui reste lu par les lecteurs d'écran et au survol.
+      payeur && el('span', { class: 'discret', title: 'Acheteur' },
+        el('span', { 'aria-hidden': 'true' }, '🛒 '), el('span', { class: 'cache' }, 'Acheteur : '),
+        payeur === COMMUN ? 'compte commun' : prenomDe(ctx, payeur)),
       cadeau && el('span', { class: 'etat achete' }, evenement?.nom ?? 'Retenue'),
     ].filter(Boolean);
   };
