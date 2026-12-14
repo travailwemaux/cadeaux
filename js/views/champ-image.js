@@ -1,6 +1,7 @@
-// Image d'un cadeau ou d'une idée : un lien https, ou un fichier choisi sur l'appareil.
+// Image d'un cadeau ou d'une idée : un lien https (copié si possible), ou un fichier choisi sur l'appareil.
 import { el, messageErreur } from '../dom.js';
 import { reduireImage } from '../photo.js';
+import { copierImage } from '../image-lien.js';
 
 export function champImage(depart) {
   let image = depart ?? null;
@@ -15,6 +16,10 @@ export function champImage(depart) {
   const retirer = el('button', { type: 'button', class: 'lien' }, 'Retirer l’image');
   const apercu = el('div', { class: 'apercu-image' });
   const erreur = el('p', { class: 'erreur', role: 'alert' });
+  const information = el('p', { class: 'discret', role: 'status' });
+  // Dernier lien dont la copie a été demandée, et la copie en question.
+  let demande = null;
+  let copie = null;
 
   const montrer = () => {
     retirer.hidden = !image;
@@ -25,13 +30,45 @@ export function champImage(depart) {
     apercu.append(vue);
   };
 
-  lien.addEventListener('change', () => { image = lien.value.trim() || null; montrer(); });
-  retirer.addEventListener('click', () => { choix += 1; enCours = false; image = null; lien.value = ''; montrer(); });
+  // Abandonne la copie ou la préparation en cours.
+  const abandonner = () => { choix += 1; enCours = false; demande = null; information.textContent = ''; };
+
+  const copierLien = () => {
+    const adresse = lien.value.trim();
+    if (!/^https:\/\//i.test(adresse)) return null;
+    if (adresse === demande) return copie;
+    abandonner();
+    demande = adresse;
+    const numero = choix;
+    enCours = true;
+    information.textContent = 'Copie de l’image…';
+    copie = copierImage(adresse).then((copiee) => {
+      if (numero !== choix) return;
+      enCours = false;
+      if (copiee) {
+        image = copiee;
+        lien.value = '';
+        information.textContent = 'Image copiée : elle sera enregistrée avec la fiche.';
+      } else {
+        information.textContent = 'Copie impossible : seul le lien est gardé, l’image disparaîtra si le site la retire.';
+      }
+      montrer();
+    });
+    return copie;
+  };
+
+  lien.addEventListener('change', () => {
+    abandonner();
+    image = lien.value.trim() || null;
+    montrer();
+    copierLien();
+  });
+  retirer.addEventListener('click', () => { abandonner(); image = null; lien.value = ''; montrer(); });
   fichier.addEventListener('change', async () => {
     const [choisi] = fichier.files;
     fichier.value = '';
     if (!choisi) return;
-    choix += 1;
+    abandonner();
     const numero = choix;
     enCours = true;
     erreur.textContent = '';
@@ -49,14 +86,17 @@ export function champImage(depart) {
   });
 
   montrer();
+  // Une image encore donnée par son lien est copiée à l'ouverture de la fiche.
+  copierLien();
   return {
     element: el('div', {},
       el('label', {}, 'Image (lien copié sur internet)', lien),
       el('div', { class: 'ligne gauche' }, choisir, retirer, fichier),
-      apercu, erreur),
-    valeur: () => {
+      apercu, information, erreur),
+    valeur: async () => {
+      // Attend la copie ; la lance si le lien a été validé avec Entrée.
+      await copierLien();
       if (enCours) throw new Error('L’image est encore en préparation.');
-      // Un lien saisi puis validé avec Entrée n'a pas déclenché « change ».
       return lien.value.trim() || (image?.startsWith('data:') ? image : null);
     },
   };

@@ -41,10 +41,11 @@ export function ouvrirFenetreIdee(ctx, idee, membreInitial = '') {
       onsubmit: (e) => {
         e.preventDefault();
         executer(enregistrer, erreur, async () => {
+          const imageUrl = await image.valeur();
           verifierPresente();
           const donnees = {
             membreId: pour.value, libelle: libelle.value.trim(),
-            prixCentimes: parsePrix(prix.value), imageUrl: image.valeur(), payeurId: acheteur.value || null,
+            prixCentimes: parsePrix(prix.value), imageUrl, payeurId: acheteur.value || null,
           };
           const erreurs = validerIdee(donnees, ctx.etat.membres);
           if (erreurs.length) throw new Error(erreurs.join(' '));

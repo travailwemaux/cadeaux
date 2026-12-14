@@ -94,7 +94,7 @@ export function ouvrirFenetreCadeau(ctx, evenement, cadeau) {
   const annuler = el('button', { type: 'button', class: 'secondaire' }, 'Annuler');
   const supprimer = existant && el('button', { type: 'button', class: 'lien danger pousse' }, 'Supprimer');
 
-  const verifierEtLire = () => {
+  const verifierEtLire = (imageUrl) => {
     const courant = ctx.etat.evenements.find((e) => e.id === evenement.id);
     if (!courant) throw new Error('Cet événement vient d’être supprimé.');
     const prixCentimes = parsePrix(prix.value);
@@ -106,7 +106,7 @@ export function ouvrirFenetreCadeau(ctx, evenement, cadeau) {
       evenementId: evenement.id,
       libelle: libelle.value.trim(),
       prixCentimes,
-      imageUrl: image.valeur(),
+      imageUrl,
       payeurId: payeur.value || null,
       beneficiaires: choisis(pour),
       donateurs,
@@ -138,7 +138,7 @@ export function ouvrirFenetreCadeau(ctx, evenement, cadeau) {
       onsubmit: (e) => {
         e.preventDefault();
         executer(enregistrer, erreur, async () => {
-          const donnees = verifierEtLire();
+          const donnees = verifierEtLire(await image.valeur());
           await ctx.depot.enregistrerCadeau(id, donnees);
           fermer();
         });

@@ -12,7 +12,7 @@ export function cadrageCarre(largeur, hauteur) {
   };
 }
 
-const GRAND_COTE_MAX = 480;
+const GRAND_COTE_MAX = 320;
 
 export function cadrageEntier(largeur, hauteur) {
   const echelle = Math.min(1, GRAND_COTE_MAX / Math.max(largeur, hauteur));

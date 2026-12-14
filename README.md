@@ -12,6 +12,9 @@ Le menu à gauche donne accès aux pages. Sur un écran étroit, il s'ouvre avec
   Ajoutez les deux parents avec les mêmes prénoms que leur `membreId` dans `roles` (voir plus bas).
 - **Idées cadeaux** : notez à tout moment une idée pour un membre, avec son prix et une image si vous voulez.
   Si le cadeau est déjà acheté, indiquez l'« Acheteur » (le prix devient obligatoire) : « Payé par » sera prérempli.
+  Une image ajoutée par un lien est copiée en petit (320 px) et enregistrée avec la fiche, pour rester visible
+  si le site la retire. La copie passe par le service `wsrv.nl`, qui voit donc l'adresse de l'image.
+  Pour une image ajoutée avant cela, ouvrez la fiche puis « Enregistrer ».
   Laissez « Pour » vide pour un cadeau déjà acheté sans destinataire : il est rangé dans « À offrir »
   et proposé à tous au moment d'ajouter un cadeau.
   Une idée placée dans un événement affiche le nom de cet événement.
