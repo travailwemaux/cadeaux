@@ -51,3 +51,10 @@ export function validerReglement(montantCentimes, duCentimes) {
   if (montantCentimes > duCentimes) return [`Le montant dépasse ce qui est dû (${formatEuros(duCentimes)}).`];
   return [];
 }
+
+export const debiteur = (id, prenom) => (id === COMMUN ? 'Le compte commun' : prenom(id));
+export const aQui = (id, prenom) => (id === COMMUN ? 'au compte commun' : `à ${prenom(id)}`);
+
+export function phraseDette({ deId, aId, montantCentimes }, prenom) {
+  return `${debiteur(deId, prenom)} doit ${formatEuros(montantCentimes)} ${aQui(aId, prenom)}`;
+}

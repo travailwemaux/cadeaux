@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dettes, depenses, validerReglement } from '../js/dettes.js';
+import { dettes, depenses, validerReglement, phraseDette } from '../js/dettes.js';
 
 const parents = ['charlotte', 'nicolas'];
 const g = (id, prixCentimes, payeurId, donateurs) => ({ id, prixCentimes, payeurId, donateurs, beneficiaires: ['leo'], parts: null });
@@ -31,4 +31,12 @@ test('dépenses', () => {
 test('un remboursement ne dépasse pas la dette', () => {
   assert.deepEqual(validerReglement(3333, 3333), []);
   for (const m of [null, 0, -1, 3334]) assert.equal(validerReglement(m, 3333).length, 1, String(m));
+});
+
+test('phrase d’une dette', () => {
+  const prenom = (id) => ({ mamie: 'Mamie', sacha: 'Sacha' })[id];
+  const phrase = (deId, aId) => phraseDette({ deId, aId, montantCentimes: 4500 }, prenom);
+  assert.equal(phrase('mamie', 'sacha'), 'Mamie doit 45 € à Sacha');
+  assert.equal(phrase('mamie', 'commun'), 'Mamie doit 45 € au compte commun');
+  assert.equal(phrase('commun', 'mamie'), 'Le compte commun doit 45 € à Mamie');
 });

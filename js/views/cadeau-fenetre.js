@@ -160,7 +160,9 @@ export function ouvrirFenetreCadeau(ctx, evenement, cadeau) {
   supprimer?.addEventListener('click', () => executer(supprimer, erreur, async () => {
     const nom = existant.libelle;
     const pourQui = existant.beneficiaires.map((b) => prenomDe(ctx, b)).join(', ');
-    if (!await confirmer(`Supprimer « ${nom} » (pour ${pourQui}) ?`, 'Supprimer')) return;
+    const paye = ctx.etat.cadeaux.find((c) => c.id === existant.id)?.payeurId
+      ? ' Il est déjà payé : la dépense et les parts à rembourser disparaîtront.' : '';
+    if (!await confirmer(`Supprimer « ${nom} » (pour ${pourQui}) ?${paye}`, 'Supprimer')) return;
     await ctx.depot.supprimerCadeau(existant.id);
     fermer();
   }));

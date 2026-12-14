@@ -15,7 +15,10 @@ Le menu à gauche donne accès aux pages. Sur un écran étroit, il s'ouvre avec
 - **Événements** : « + Nouvel événement », puis choisissez qui reçoit et qui offre.
   Sur la page de l'événement, « + Ajouter un cadeau » propose les idées en réserve ou un nouveau cadeau.
   La fiche règle le prix, le payeur, les bénéficiaires, les donateurs et leurs parts.
-- **Dépenses et remboursements**, **Tableau de bord** : à venir.
+- **Dépenses et remboursements** (onglet d'un événement) : total acheté, reste à acheter, qui a payé et qui doit
+  quoi. Saisissez le montant rendu puis « Remboursé » ; « Annuler » revient en arrière. Quand le compte commun
+  paie, les parts des parents sont considérées comme réglées.
+- **Tableau de bord** : à venir.
 
 Le prix n'est obligatoire qu'une fois le cadeau acheté (« Payé par »). On ne s'offre pas un cadeau à soi-même.
 
