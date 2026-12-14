@@ -117,7 +117,7 @@ export function creerDepot({
 
     // « aMarquer » : membres cités, qu'on ne pourra plus supprimer.
     enregistrerIdee(id, { membreId, libelle, prixCentimes, imageUrl, payeurId }, aMarquer = []) {
-      const donnees = { membreId, libelle, prixCentimes, imageUrl };
+      const donnees = { membreId: membreId || null, libelle, prixCentimes, imageUrl };
       if (payeurId) donnees.payeurId = payeurId;
       return enregistrerEtMarquer('idees', id, donnees, aMarquer);
     },

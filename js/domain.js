@@ -71,9 +71,12 @@ function erreurImage(url) {
   return url.length > 2000 ? 'Le lien de l’image est trop long.' : null;
 }
 
+// Sans destinataire, c'est un cadeau « à offrir » : il doit déjà être acheté.
 export function validerIdee({ membreId, libelle, prixCentimes, imageUrl, payeurId }, membres) {
   const erreurs = [];
-  if (!membres.some((m) => m.id === membreId)) erreurs.push('Indiquez pour qui est l’idée.');
+  if (membreId ? !membres.some((m) => m.id === membreId) : !payeurId) {
+    erreurs.push('Indiquez pour qui est l’idée, ou l’acheteur d’un cadeau à offrir.');
+  }
   if (!libelle.trim()) erreurs.push('Indiquez un libellé.');
   if (erreurImage(imageUrl)) erreurs.push(erreurImage(imageUrl));
   if (payeurId && payeurId !== COMMUN && !membres.some((m) => m.id === payeurId)) {

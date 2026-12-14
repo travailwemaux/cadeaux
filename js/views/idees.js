@@ -1,5 +1,5 @@
 import { el } from '../dom.js';
-import { cadeauRetenant } from '../idees.js';
+import { cadeauRetenant, destinataire } from '../idees.js';
 import { COMMUN } from '../domain.js';
 import { suivre, trierParPrenom, prenomDe } from './commun.js';
 import { rond } from './portrait.js';
@@ -31,14 +31,21 @@ export function afficher(racine, ctx) {
       ...trierParPrenom(membres).map((m) => el('option', { value: m.id }, m.prenom)));
     filtre.value = membres.some((m) => m.id === choisi) ? choisi : '';
 
-    const sections = trierParPrenom(membres)
-      .filter((m) => !filtre.value || m.id === filtre.value)
-      .map((m) => [m, idees.filter((i) => i.membreId === m.id).sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'))])
-      .filter(([, siennes]) => siennes.length)
-      .map(([m, siennes]) => el('section', {},
-        el('h2', { class: 'personne' }, rond(m, 'petit'), m.prenom),
-        el('div', { class: 'grille' },
-          siennes.map((i) => carte(i, { pied: piedIdee(i), onclick: () => ouvrirFenetreIdee(ctx, i) })))));
+    const groupe = (titre, siennes) => el('section', {},
+      titre,
+      el('div', { class: 'grille' },
+        siennes.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'))
+          .map((i) => carte(i, { pied: piedIdee(i), onclick: () => ouvrirFenetreIdee(ctx, i) }))));
+    const rangees = (id) => idees.filter((i) => destinataire(i, ctx.etat.cadeaux) === id);
+    const aOffrir = filtre.value ? [] : rangees('');
+    const sections = [
+      ...(aOffrir.length ? [groupe(el('h2', { class: 'personne' }, '🎁 À offrir'), aOffrir)] : []),
+      ...trierParPrenom(membres)
+        .filter((m) => !filtre.value || m.id === filtre.value)
+        .map((m) => [m, rangees(m.id)])
+        .filter(([, siennes]) => siennes.length)
+        .map(([m, siennes]) => groupe(el('h2', { class: 'personne' }, rond(m, 'petit'), m.prenom), siennes)),
+    ];
     liste.replaceChildren(...(sections.length ? sections : [el('p', { class: 'discret' }, 'Aucune idée pour le moment.')]));
   };
 

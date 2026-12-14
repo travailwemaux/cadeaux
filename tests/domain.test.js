@@ -98,6 +98,7 @@ test('idée : un membre, un libellé, une image valable', () => {
   const idee = { membreId: 'leo', libelle: 'Lego', prixCentimes: null, imageUrl: null };
   assert.deepEqual(validerIdee(idee, membres), []);
   assert.match(validerIdee({ ...idee, membreId: 'zoe' }, membres).join(' '), /pour qui/i);
+  assert.match(validerIdee({ ...idee, membreId: null }, membres).join(' '), /pour qui/i);
   assert.match(validerIdee({ ...idee, libelle: ' ' }, membres).join(' '), /libellé/i);
   assert.match(validerIdee({ ...idee, imageUrl: 'http://x.fr/a.png' }, membres).join(' '), /https/);
   assert.equal(membreUtilise('leo', { idees: [{ membreId: 'leo' }], evenements: [], cadeaux: [], reglements: [], roles: [] }), true);
@@ -179,4 +180,12 @@ test('un acheteur venu d’une idée peut payer sans être donateur', () => {
   const cadeau = { libelle: 'Lego', prixCentimes: 4500, imageUrl: null, payeurId: 'mamie', beneficiaires: ['leo'], donateurs: [], parts: null };
   assert.match(validerCadeau(cadeau, evenement, ['nicolas']).join(' '), /Payé par/);
   assert.deepEqual(validerCadeau(cadeau, evenement, ['nicolas'], ['mamie']), []);
+});
+
+test('sans destinataire, l’acheteur est obligatoire (liste « à offrir »)', () => {
+  const membres = [{ id: 'mamie' }];
+  const idee = { membreId: null, libelle: 'Atlas', prixCentimes: 1200, imageUrl: null, payeurId: 'mamie' };
+  assert.deepEqual(validerIdee(idee, membres), []);
+  assert.match(validerIdee({ ...idee, payeurId: null }, membres).join(' '), /acheteur/i);
+  assert.match(validerIdee({ ...idee, prixCentimes: null }, membres).join(' '), /prix/i);
 });

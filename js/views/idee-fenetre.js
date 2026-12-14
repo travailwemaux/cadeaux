@@ -10,7 +10,7 @@ export function ouvrirFenetreIdee(ctx, idee, membreInitial = '') {
   const id = idee?.id ?? ctx.depot.nouvelId('idees');
   const erreur = zoneErreur();
   const pour = el('select', {},
-    el('option', { value: '' }, '— Choisir un membre —'),
+    el('option', { value: '' }, '— Personne (à offrir) —'),
     trierParPrenom(ctx.etat.membres).map((m) => el('option', { value: m.id }, m.prenom)));
   pour.value = idee?.membreId ?? membreInitial;
   const libelle = el('input', { type: 'text', maxlength: 80, value: idee?.libelle ?? '' });

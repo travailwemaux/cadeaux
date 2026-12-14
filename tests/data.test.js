@@ -215,6 +215,9 @@ test('idée : partagée entre parents, marque le membre ; « ideeId » suit le c
   await admin.enregistrerIdee('i2', { membreId: 'tom', libelle: 'Jeu', prixCentimes: 900, imageUrl: null, payeurId: 'commun' });
   assert.equal((await admin.lireUtilisations()).idees.find((i) => i.id === 'i2').payeurId, 'commun');
   await admin.supprimerIdee('i2');
+  await admin.enregistrerIdee('i3', { membreId: '', libelle: 'Atlas', prixCentimes: 900, imageUrl: null, payeurId: 'commun' });
+  assert.equal((await admin.lireUtilisations()).idees.find((i) => i.id === 'i3').membreId, null);
+  await admin.supprimerIdee('i3');
   await admin.supprimerCadeau('avec');
   await admin.supprimerCadeau('sans');
   await admin.supprimerIdee('i1');

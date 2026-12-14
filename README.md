@@ -12,6 +12,8 @@ Le menu à gauche donne accès aux pages. Sur un écran étroit, il s'ouvre avec
   Ajoutez les deux parents avec les mêmes prénoms que leur `membreId` dans `roles` (voir plus bas).
 - **Idées cadeaux** : notez à tout moment une idée pour un membre, avec son prix et une image si vous voulez.
   Si le cadeau est déjà acheté, indiquez l'« Acheteur » (le prix devient obligatoire) : « Payé par » sera prérempli.
+  Laissez « Pour » vide pour un cadeau déjà acheté sans destinataire : il est rangé dans « À offrir »
+  et proposé à tous au moment d'ajouter un cadeau.
   Une idée placée dans un événement est marquée « Retenue ».
 - **Événements** : « + Nouvel événement », puis choisissez qui reçoit et qui offre.
   Sur la page de l'événement, « + Ajouter un cadeau » propose les idées en réserve ou un nouveau cadeau.
