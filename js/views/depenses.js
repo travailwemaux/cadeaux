@@ -1,7 +1,7 @@
 // Onglet « Dépenses et remboursements » d'un événement.
 import { el, zoneErreur, executer, confirmer } from '../dom.js';
-import { COMMUN, parsePrix, formatEuros, parentsDe } from '../domain.js';
-import { dettes, depenses, validerReglement, debiteur, aQui, phraseDette } from '../dettes.js';
+import { COMMUN, formatEuros, parentsDe } from '../domain.js';
+import { dettes, detailDette, depenses, validerReglement, debiteur, aQui, phraseDette } from '../dettes.js';
 import { suivre, pret, prenomDe } from './commun.js';
 import { enteteEvenement, evenementAbsent } from './entete-evenement.js';
 
@@ -16,48 +16,52 @@ export function afficher(racine, ctx, { id }) {
   const prenom = (i) => prenomDe(ctx, i);
   const erreur = zoneErreur();
   let reglements = null;
-  // Montants en cours de saisie, gardés quand l'écran est redessiné.
-  const saisies = new Map();
 
   const evenementCourant = () => ctx.etat.evenements.find((e) => e.id === id);
   const cadeauxCourants = () => ctx.etat.cadeaux.filter((c) => c.evenementId === id);
   const dettesActuelles = () => dettes(cadeauxCourants(), reglements, parentsDe(ctx.etat.roles));
 
+  const signe = (montant) => `${montant < 0 ? '−' : '+'} ${formatEuros(Math.abs(montant))}`;
+
+  // Les cadeaux qui font la somme ; en négatif, ceux que l'autre doit de son côté.
+  const detail = (dette) => {
+    const cadeaux = new Map(cadeauxCourants().map((c) => [c.id, c]));
+    const { lignes, ajustementCentimes } = detailDette(dette, cadeauxCourants(), reglements, parentsDe(ctx.etat.roles));
+    const item = (libelle, montant) => el('li', {},
+      el('span', {}, libelle), el('span', { class: 'montant' }, montant < 0 ? signe(montant) : formatEuros(montant)));
+    return el('ul', { class: 'detail-dette discret' },
+      ...lignes.map(({ cadeauId, montantCentimes }) => {
+        const c = cadeaux.get(cadeauId);
+        const pour = c?.beneficiaires.map(prenom).join(', ');
+        const libelle = c ? `${c.libelle}${pour ? ` (pour ${pour})` : ''}` : 'Cadeau retiré';
+        return item(montantCentimes < 0 ? `Déduit : ${libelle}` : libelle, montantCentimes);
+      }),
+      ajustementCentimes !== 0 && item('Remboursements précédents', ajustementCentimes));
+  };
+
   const ligneDette = (dette) => {
     const { deId, aId, montantCentimes } = dette;
     // Créé à l'affichage : un double appui réécrit le même remboursement.
     const idReglement = ctx.depot.nouvelId('reglements');
-    // La saisie suit les deux personnes : elle reste si la somme due change.
-    const cle = JSON.stringify([deId, aId]);
-    const champ = el('input', {
-      type: 'text', inputmode: 'decimal', 'aria-label': `Montant remboursé par ${debiteur(deId, prenom)} ${aQui(aId, prenom)}`,
-      value: saisies.get(cle) ?? formatEuros(montantCentimes),
-    });
-    champ.addEventListener('input', () => saisies.set(cle, champ.value));
-    const bouton = el('button', { type: 'button' }, 'Remboursé');
+    const bouton = el('button', {
+      type: 'button', 'aria-label': `Remboursé : ${phraseDette(dette, prenom)}`,
+    }, 'Remboursé');
     bouton.addEventListener('click', () => executer(bouton, erreur, async () => {
-      const montant = parsePrix(champ.value);
       const controler = () => {
         if (!evenementCourant()) throw new Error('Cet événement vient d’être supprimé.');
         const du = dettesActuelles().find((d) => d.deId === deId && d.aId === aId)?.montantCentimes ?? 0;
-        const erreurs = validerReglement(montant, du);
+        const erreurs = validerReglement(montantCentimes, du);
         if (erreurs.length) throw new Error(erreurs.join(' '));
       };
       controler();
-      const question = `${debiteur(deId, prenom)} a remboursé ${formatEuros(montant)} ${aQui(aId, prenom)} ?`;
+      const question = `${debiteur(deId, prenom)} a remboursé ${formatEuros(montantCentimes)} ${aQui(aId, prenom)} ?`;
       if (!await confirmer(question, 'Oui, remboursé')) return;
       controler(); // L'autre parent a pu l'enregistrer pendant la confirmation.
-      // Effacée avant d'écrire : l'écran se redessine dès l'écriture, avec le reste dû.
-      saisies.delete(cle);
-      try {
-        await ctx.depot.enregistrerReglement(idReglement, { evenementId: id, deId, aId, montantCentimes: montant });
-      } catch (e) {
-        saisies.set(cle, champ.value);
-        throw e;
-      }
+      const { lignes } = detailDette(dette, cadeauxCourants(), reglements, parentsDe(ctx.etat.roles));
+      await ctx.depot.enregistrerReglement(idReglement, { evenementId: id, deId, aId, montantCentimes, lignes });
     }));
     return el('div', { class: 'carte ligne-argent' },
-      el('span', { class: 'texte' }, phraseDette(dette, prenom)), champ, bouton);
+      el('span', { class: 'texte' }, el('strong', {}, phraseDette(dette, prenom)), detail(dette)), bouton);
   };
 
   const ligneRembourse = (r) => {
@@ -112,14 +116,10 @@ export function afficher(racine, ctx, { id }) {
       page.replaceChildren(...evenementAbsent());
       return;
     }
-    // Un montant en cours de frappe garde le curseur malgré le redessin.
-    const actif = page.contains(document.activeElement) && document.activeElement.matches('input')
-      ? document.activeElement.getAttribute('aria-label') : null;
     const [total, alerte, ...payeurs] = sectionDepenses(cadeauxCourants());
     page.replaceChildren(
       ...enteteEvenement(ctx, evenement, 'depenses'),
       el('div', { class: 'depenses' }, total, alerte, sectionRemboursements(), payeurs));
-    if (actif) page.querySelector(`input[aria-label="${CSS.escape(actif)}"]`)?.focus();
   };
 
   const arrets = [

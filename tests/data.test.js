@@ -150,12 +150,13 @@ test('enregistrer deux fois avec le même id ne crée qu’un document', async (
   const id = admin.nouvelId('cadeaux');
   await Promise.all([admin.enregistrerCadeau(id, cadeau()), admin.enregistrerCadeau(id, cadeau())]);
   assert.equal((await tousLesCadeaux()).filter((c) => c.id === id).length, 1);
-  const paiement = { evenementId: 'noel', deId: 'rosa', aId: 'commun', montantCentimes: 100 };
+  const paiement = { evenementId: 'noel', deId: 'rosa', aId: 'commun', montantCentimes: 100, lignes: [{ cadeauId: 'velo', montantCentimes: 100 }] };
   const idR = admin.nouvelId('reglements');
   await Promise.all([admin.enregistrerReglement(idR, paiement), admin.enregistrerReglement(idR, paiement)]);
   const { reglements } = await admin.lireUtilisations();
   assert.equal(reglements.filter((r) => r.id === idR).length, 1);
   assert.match(reglements[0].date, /^\d{4}-\d{2}-\d{2}T/);
+  assert.deepEqual(reglements[0].lignes, paiement.lignes);
 });
 
 test('hors ligne, l’écriture est refusée et rien n’est créé', async () => {

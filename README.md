@@ -24,7 +24,7 @@ Le menu à gauche donne accès aux pages. Sur un écran étroit, il s'ouvre avec
 - **Répartition** (onglet d'un événement) : un tableau qui montre qui offre quel cadeau à qui. Touchez un cadeau
   pour ouvrir sa fiche.
 - **Dépenses et remboursements** (onglet d'un événement) : total acheté, reste à acheter, qui a payé et qui doit
-  quoi. Saisissez le montant rendu puis « Remboursé » ; « Annuler » revient en arrière. Quand le compte commun
+  quoi, avec les cadeaux concernés. « Remboursé » enregistre la somme affichée (elle n'est pas modifiable) ; « Annuler » revient en arrière. Quand le compte commun
   paie, les parts des parents sont considérées comme réglées.
 - **Tableau de bord** (page d'accueil) : choisissez un événement pour voir le budget, qui offre à qui et ce qui
   reste à faire (à acheter, personnes sans cadeau, remboursements).

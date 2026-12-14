@@ -192,9 +192,10 @@ button.choix-idee {
 .depenses h2 { margin: 1.5rem 0 .75rem; }
 .ligne-argent { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .6rem; padding: .8rem 1rem; }
 .ligne-argent .texte { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-.ligne-argent input { flex: 0 1 7rem; min-width: 5rem; margin-left: auto; }
 .ligne-argent button { margin-left: auto; }
-.ligne-argent input + button { margin-left: 0; }
+.detail-dette { max-width: 34rem; margin: .35rem 0 0; padding: 0; list-style: none; }
+.detail-dette li { display: flex; justify-content: space-between; gap: 1rem; padding: .15rem 0; }
+.detail-dette .montant { white-space: nowrap; }
 
 /* Tableau de bord */
 .chiffres + h2, .chiffres + h2 + div + h2 { margin: 1.5rem 0 .75rem; }

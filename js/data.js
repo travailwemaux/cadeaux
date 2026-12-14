@@ -116,8 +116,8 @@ export function creerDepot({
       if (ideeId) donnees.ideeId = ideeId;
       return enregistrer('cadeaux', id, donnees);
     },
-    enregistrerReglement: (id, { evenementId, deId, aId, montantCentimes }) =>
-      enregistrer('reglements', id, { evenementId, deId, aId, montantCentimes, date: new Date().toISOString() }),
+    enregistrerReglement: (id, { evenementId, deId, aId, montantCentimes, lignes = [] }) =>
+      enregistrer('reglements', id, { evenementId, deId, aId, montantCentimes, lignes, date: new Date().toISOString() }),
 
     supprimerMembre: (id) => supprimer('membres', id),
     supprimerCadeau: (id) => supprimer('cadeaux', id),
