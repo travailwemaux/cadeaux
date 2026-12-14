@@ -32,7 +32,10 @@ export function ouvrirFenetreCadeau(ctx, evenement, cadeau) {
     el('option', { value: '' }, '— Personne (à acheter) —'),
     membres.filter((m) => parents.includes(m.id)).map(option),
     el('option', { value: COMMUN }, 'Compte commun'),
-    membres.filter((m) => evenement.donateurs.includes(m.id) && !parents.includes(m.id)).map(option));
+    membres.filter((m) => evenement.donateurs.includes(m.id) && !parents.includes(m.id)).map(option),
+    // Acheteur venu d'une idée ou déjà enregistré, sans être parent ni donateur : il reste proposé.
+    membres.filter((m) => m.id === cadeau.payeurId && !parents.includes(m.id) && !evenement.donateurs.includes(m.id))
+      .map(option));
   payeur.value = cadeau.payeurId ?? '';
   const image = champImage(cadeau.imageUrl);
 
@@ -124,7 +127,7 @@ export function ouvrirFenetreCadeau(ctx, evenement, cadeau) {
     }
     const probleme = problemeRoles(ctx.etat.roles, ctx.etat.membres);
     if (probleme) throw new Error(probleme);
-    const erreurs = validerCadeau(donnees, courant, parents);
+    const erreurs = validerCadeau(donnees, courant, parents, [cadeau.payeurId].filter(Boolean));
     if (erreurs.length) throw new Error(erreurs.join(' '));
     return donnees;
   };

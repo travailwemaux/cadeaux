@@ -116,8 +116,11 @@ export function creerDepot({
       enregistrer('evenements', id, { nom: titre, date, beneficiaires, donateurs }),
 
     // « aMarquer » : membres cités, qu'on ne pourra plus supprimer.
-    enregistrerIdee: (id, { membreId, libelle, prixCentimes, imageUrl }, aMarquer = []) =>
-      enregistrerEtMarquer('idees', id, { membreId, libelle, prixCentimes, imageUrl }, aMarquer),
+    enregistrerIdee(id, { membreId, libelle, prixCentimes, imageUrl, payeurId }, aMarquer = []) {
+      const donnees = { membreId, libelle, prixCentimes, imageUrl };
+      if (payeurId) donnees.payeurId = payeurId;
+      return enregistrerEtMarquer('idees', id, donnees, aMarquer);
+    },
     enregistrerCadeau(id, cadeau, aMarquer = []) {
       const { evenementId, libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts, ideeId } = cadeau;
       const donnees = { evenementId, libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts };

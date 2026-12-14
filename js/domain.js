@@ -71,11 +71,15 @@ function erreurImage(url) {
   return url.length > 2000 ? 'Le lien de l’image est trop long.' : null;
 }
 
-export function validerIdee({ membreId, libelle, imageUrl }, membres) {
+export function validerIdee({ membreId, libelle, prixCentimes, imageUrl, payeurId }, membres) {
   const erreurs = [];
   if (!membres.some((m) => m.id === membreId)) erreurs.push('Indiquez pour qui est l’idée.');
   if (!libelle.trim()) erreurs.push('Indiquez un libellé.');
   if (erreurImage(imageUrl)) erreurs.push(erreurImage(imageUrl));
+  if (payeurId && payeurId !== COMMUN && !membres.some((m) => m.id === payeurId)) {
+    erreurs.push('Choisissez un acheteur parmi les membres.');
+  }
+  if (payeurId && !prixCentimes) erreurs.push('Indiquez le prix : il est obligatoire quand un acheteur est indiqué.');
   return erreurs;
 }
 
@@ -116,7 +120,8 @@ const comparer = (champs) => (ouvert, courant) => {
 export const changeDepuis = comparer(CHAMPS);
 export const changeEvenement = comparer(['nom', 'date', 'beneficiaires', 'donateurs']);
 
-export function validerCadeau(cadeau, evenement, parents) {
+// « acheteurs » : déjà notés comme ayant acheté (idée ou cadeau existant), même sans être donateurs.
+export function validerCadeau(cadeau, evenement, parents, acheteurs = []) {
   const { libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts } = cadeau;
   const erreurs = [];
   if (!libelle.trim()) erreurs.push('Indiquez un libellé.');
@@ -128,7 +133,7 @@ export function validerCadeau(cadeau, evenement, parents) {
     erreurs.push('Choisissez des donateurs de l’événement.');
   }
   if (donateurs.some((id) => beneficiaires.includes(id))) erreurs.push('On ne s’offre pas un cadeau à soi-même.');
-  if (payeurId && ![COMMUN, ...parents, ...evenement.donateurs].includes(payeurId)) {
+  if (payeurId && ![COMMUN, ...parents, ...evenement.donateurs, ...acheteurs].includes(payeurId)) {
     erreurs.push('« Payé par » doit être un parent, le compte commun ou un donateur.');
   }
   if (payeurId && !prixCentimes) erreurs.push('Indiquez le prix d’un cadeau acheté.');
@@ -147,7 +152,7 @@ export function parentsDe(roles) {
 const liensDe = ({ beneficiaires = [], donateurs = [], payeurId }) => [...beneficiaires, ...donateurs, payeurId];
 
 export function membreUtilise(id, { idees = [], evenements, cadeaux, reglements, roles }) {
-  return idees.some((i) => i.membreId === id)
+  return idees.some((i) => i.membreId === id || i.payeurId === id)
     || evenements.some((e) => liensDe(e).includes(id))
     || cadeaux.some((c) => liensDe(c).includes(id))
     || reglements.some((r) => r.deId === id || r.aId === id)

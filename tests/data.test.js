@@ -201,7 +201,7 @@ test('photo : ajoutée, conservée, puis retirée', async () => {
 
 test('idée : partagée entre parents, marque le membre ; « ideeId » suit le cadeau', async () => {
   await admin.enregistrerMembre('tom', { prenom: 'Tom' });
-  await admin.enregistrerIdee('i1', { membreId: 'tom', libelle: 'Puzzle', prixCentimes: 1200, imageUrl: null }, ['tom']);
+  await admin.enregistrerIdee('i1', { membreId: 'tom', libelle: 'Puzzle', prixCentimes: 1200, imageUrl: null, payeurId: null }, ['tom']);
   const [idee] = await attendre((cb, ko) => lecteur.observerIdees(cb, ko), (l) => l.length === 1);
   assert.deepEqual(idee, { id: 'i1', membreId: 'tom', libelle: 'Puzzle', prixCentimes: 1200, imageUrl: null });
   const membres = await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => l.some((m) => m.id === 'tom' && m.reference));
@@ -212,6 +212,9 @@ test('idée : partagée entre parents, marque le membre ; « ideeId » suit le c
   const lus = (await admin.lireUtilisations()).cadeaux;
   assert.equal(lus.find((c) => c.id === 'avec').ideeId, 'i1');
   assert.ok(!('ideeId' in lus.find((c) => c.id === 'sans')));
+  await admin.enregistrerIdee('i2', { membreId: 'tom', libelle: 'Jeu', prixCentimes: 900, imageUrl: null, payeurId: 'commun' });
+  assert.equal((await admin.lireUtilisations()).idees.find((i) => i.id === 'i2').payeurId, 'commun');
+  await admin.supprimerIdee('i2');
   await admin.supprimerCadeau('avec');
   await admin.supprimerCadeau('sans');
   await admin.supprimerIdee('i1');

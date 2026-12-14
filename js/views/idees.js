@@ -1,6 +1,7 @@
 import { el } from '../dom.js';
 import { cadeauRetenant } from '../idees.js';
-import { suivre, trierParPrenom } from './commun.js';
+import { COMMUN } from '../domain.js';
+import { suivre, trierParPrenom, prenomDe } from './commun.js';
 import { rond } from './portrait.js';
 import { carte } from './carte.js';
 import { ouvrirFenetreIdee } from './idee-fenetre.js';
@@ -12,11 +13,14 @@ export function afficher(racine, ctx) {
     type: 'button', disabled: true, onclick: () => ouvrirFenetreIdee(ctx, null, filtre.value),
   }, '+ Ajouter une idée');
 
-  const retenue = (idee) => {
+  const piedIdee = (idee) => {
     const cadeau = cadeauRetenant(idee.id, ctx.etat.cadeaux);
-    if (!cadeau) return null;
-    const evenement = ctx.etat.evenements.find((e) => e.id === cadeau.evenementId);
-    return el('span', { class: 'etat achete' }, `Retenue pour ${evenement?.nom ?? 'un événement'}`);
+    const evenement = cadeau && ctx.etat.evenements.find((e) => e.id === cadeau.evenementId);
+    const payeur = cadeau ? cadeau.payeurId : idee.payeurId;
+    return [
+      payeur && el('span', { class: 'discret' }, `Acheteur : ${payeur === COMMUN ? 'compte commun' : prenomDe(ctx, payeur)}`),
+      cadeau && el('span', { class: 'etat achete' }, `Retenue pour ${evenement?.nom ?? 'un événement'}`),
+    ].filter(Boolean);
   };
 
   const dessiner = () => {
@@ -34,7 +38,7 @@ export function afficher(racine, ctx) {
       .map(([m, siennes]) => el('section', {},
         el('h2', { class: 'personne' }, rond(m, 'petit'), m.prenom),
         el('div', { class: 'grille' },
-          siennes.map((i) => carte(i, { pied: retenue(i), onclick: () => ouvrirFenetreIdee(ctx, i) })))));
+          siennes.map((i) => carte(i, { pied: piedIdee(i), onclick: () => ouvrirFenetreIdee(ctx, i) })))));
     liste.replaceChildren(...(sections.length ? sections : [el('p', { class: 'discret' }, 'Aucune idée pour le moment.')]));
   };
 

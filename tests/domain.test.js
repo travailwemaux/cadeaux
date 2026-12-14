@@ -162,3 +162,21 @@ test('événement modifié ou supprimé depuis l’ouverture de sa fenêtre', ()
   assert.equal(changeEvenement(ouvert, { ...ouvert, date: '2026-12-25' }), 'modifie');
   assert.equal(changeEvenement(ouvert, undefined), 'supprime');
 });
+
+test('acheteur d’une idée : un membre ou le compte commun, avec un prix', () => {
+  const membres = [{ id: 'leo' }, { id: 'mamie' }];
+  const idee = { membreId: 'leo', libelle: 'Lego', prixCentimes: 4500, imageUrl: null, payeurId: 'mamie' };
+  assert.deepEqual(validerIdee(idee, membres), []);
+  assert.deepEqual(validerIdee({ ...idee, payeurId: 'commun' }, membres), []);
+  assert.match(validerIdee({ ...idee, payeurId: 'parti' }, membres).join(' '), /acheteur/i);
+  assert.match(validerIdee({ ...idee, prixCentimes: null }, membres).join(' '), /prix/i);
+  const usage = { idees: [idee], evenements: [], cadeaux: [], reglements: [], roles: [] };
+  assert.equal(membreUtilise('mamie', usage), true);
+});
+
+test('un acheteur venu d’une idée peut payer sans être donateur', () => {
+  const evenement = { beneficiaires: ['leo'], donateurs: ['nicolas'] };
+  const cadeau = { libelle: 'Lego', prixCentimes: 4500, imageUrl: null, payeurId: 'mamie', beneficiaires: ['leo'], donateurs: [], parts: null };
+  assert.match(validerCadeau(cadeau, evenement, ['nicolas']).join(' '), /Payé par/);
+  assert.deepEqual(validerCadeau(cadeau, evenement, ['nicolas'], ['mamie']), []);
+});

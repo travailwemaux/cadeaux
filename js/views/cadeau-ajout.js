@@ -30,7 +30,8 @@ export function ouvrirAjout(ctx, evenement, sectionId) {
           ? el('img', { src: idee.imageUrl, alt: '', referrerpolicy: 'no-referrer' })
           : el('span', { class: 'sans-image', 'aria-hidden': 'true' }, '🎁'),
         el('span', { class: 'nom' }, idee.libelle),
-        el('span', { class: 'discret' }, idee.prixCentimes ? formatEuros(idee.prixCentimes) : 'sans prix')))
+        el('span', { class: 'discret' }, idee.prixCentimes ? formatEuros(idee.prixCentimes) : 'sans prix',
+          idee.payeurId && ' · déjà acheté')))
         : el('p', { class: 'discret' }, `Aucune idée en réserve pour ${prenom}.`)),
     el('div', { class: 'ligne' },
       el('button', { type: 'button', class: 'secondaire', onclick: () => fermer() }, 'Annuler'),

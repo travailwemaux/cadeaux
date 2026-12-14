@@ -17,3 +17,7 @@ test('cadeau créé depuis une idée', () => {
   assert.deepEqual(cadeauDepuisIdee(idees[1], 'noel'), { evenementId: 'noel', libelle: 'Lego', prixCentimes: 4500,
     imageUrl: null, payeurId: null, beneficiaires: ['leo'], donateurs: [], parts: null, ideeId: 'a' });
 });
+
+test('l’acheteur de l’idée devient « Payé par »', () => {
+  assert.equal(cadeauDepuisIdee({ ...idees[1], payeurId: 'nicolas' }, 'noel').payeurId, 'nicolas');
+});

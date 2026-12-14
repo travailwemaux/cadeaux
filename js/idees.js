@@ -11,7 +11,7 @@ export const cadeauDepuisIdee = (idee, evenementId) => ({
   libelle: idee.libelle,
   prixCentimes: idee.prixCentimes ?? null,
   imageUrl: idee.imageUrl ?? null,
-  payeurId: null,
+  payeurId: idee.payeurId ?? null,
   beneficiaires: [idee.membreId],
   donateurs: [],
   parts: null,
