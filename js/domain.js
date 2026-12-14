@@ -75,6 +75,20 @@ export function normaliserParts(parts, prixCentimes, participants) {
   return participants.every((id) => parts[id] === egales[id]) ? null : parts;
 }
 
+const CHAMPS = ['libelle', 'prixCentimes', 'imageUrl', 'payeurId', 'enfants', 'participants', 'parts'];
+// Forme comparable : l'ordre des identifiants ne compte pas.
+const empreinte = (cadeau) => JSON.stringify(CHAMPS.map((champ) => {
+  const v = cadeau[champ] ?? null;
+  if (Array.isArray(v)) return [...v].sort();
+  return v && typeof v === 'object' ? Object.entries(v).sort() : v;
+}));
+
+// Ce qu'il est advenu d'un cadeau depuis l'ouverture de sa fiche : 'supprime', 'modifie' ou null.
+export function changeDepuis(ouvert, courant) {
+  if (!courant) return 'supprime';
+  return empreinte(ouvert) === empreinte(courant) ? null : 'modifie';
+}
+
 export function validerCadeau(cadeau, evenement, parents) {
   const { libelle, prixCentimes, imageUrl, payeurId, enfants, participants, parts } = cadeau;
   const erreurs = [];

@@ -1,6 +1,7 @@
 import { el, entete, zoneErreur, executer, confirmer } from '../dom.js';
 import {
   COMMUN, parsePrix, formatEuros, partager, partsDe, normaliserParts, validerCadeau, problemeRoles, parentsDe,
+  changeDepuis,
 } from '../domain.js';
 import { quandPret, trierParPrenom } from './commun.js';
 import { vignette } from './elements.js';
@@ -12,6 +13,8 @@ const prixSaisi = (texte) => {
 
 export function afficher(racine, ctx, { id, cadeau: idCadeau }) {
   let arretCadeaux = () => {};
+  // Liste tenue à jour pendant que la fiche est ouverte : l'autre parent peut modifier le cadeau.
+  let courants = [];
   const retour = `#/e/${id}`;
 
   const formulaire = (evenement, existant) => {
@@ -87,6 +90,11 @@ export function afficher(racine, ctx, { id, cadeau: idCadeau }) {
           executer(bouton, erreur, async () => {
             const probleme = problemeRoles(ctx.etat.roles, ctx.etat.membres);
             if (probleme) throw new Error(probleme);
+            const change = existant && changeDepuis(existant, courants.find((c) => c.id === existant.id));
+            if (change === 'supprime') throw new Error('Ce cadeau vient d’être supprimé : il n’a pas été recréé.');
+            if (change === 'modifie') {
+              throw new Error('Ce cadeau a été modifié entre-temps. Revenez en arrière puis rouvrez la fiche.');
+            }
             const prixCentimes = parsePrix(prix.value);
             const participants = choisis(offrants);
             const saisies = modifiees && prixCentimes
@@ -145,6 +153,7 @@ export function afficher(racine, ctx, { id, cadeau: idCadeau }) {
     if (idCadeau === 'nouveau') { formulaire(evenement, null); return; }
     let dessine = false;
     arretCadeaux = ctx.depot.observerCadeaux(id, (liste) => {
+      courants = liste;
       if (dessine) return;
       const existant = liste.find((c) => c.id === idCadeau);
       if (!existant) { ctx.naviguer(retour); return; }

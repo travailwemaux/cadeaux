@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parsePrix, formatEuros, partager, membreIdDepuisPrenom, prenomPris, validerCadeau, membreUtilise,
-  retraitsImpossibles, problemeRoles, parentsDe, validerEvenement, partsDe, normaliserParts,
+  retraitsImpossibles, problemeRoles, parentsDe, validerEvenement, partsDe, normaliserParts, changeDepuis,
 } from '../js/domain.js';
 
 test('lit les prix saisis', () => {
@@ -103,4 +103,14 @@ test('retraits et suppressions bloqués quand le membre est utilisé', () => {
 
 test('l’identifiant « commun » est réservé', () => {
   assert.equal(membreIdDepuisPrenom('Commun', []), 'commun-2');
+});
+
+test('fiche ouverte : repère un cadeau supprimé ou modifié ailleurs', () => {
+  const ouvert = { id: 'a', ...ok, evenementId: 'noel' };
+  assert.equal(changeDepuis(ouvert, { ...ouvert }), null);
+  assert.equal(changeDepuis(ouvert, undefined), 'supprime');
+  assert.equal(changeDepuis(ouvert, { ...ouvert, participants: ['mamie'] }), 'modifie');
+  assert.equal(changeDepuis(ouvert, { ...ouvert, parts: { mamie: 4000, nicolas: 500 } }), 'modifie');
+  const parts = { ...ouvert, parts: { mamie: 4000, nicolas: 500 } };
+  assert.equal(changeDepuis(parts, { ...parts, parts: { nicolas: 500, mamie: 4000 } }), null);
 });

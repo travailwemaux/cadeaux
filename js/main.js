@@ -93,6 +93,18 @@ function ouvrirSession(depot, session) {
   afficherRoute();
 }
 
+// Un fichier ou une image lâché sur la page serait ouvert par le navigateur à la place de
+// l'application. Les champs de saisie gardent leur comportement (coller un lien par glisser).
+function bloquerDepot(e) {
+  const types = e.dataTransfer?.types ?? [];
+  if (!types.includes('Files') && !types.includes('text/uri-list')) return;
+  if (types.includes('application/x-cadeau') || e.target.closest?.('input, textarea')) return;
+  e.preventDefault();
+  if (e.type === 'dragover') e.dataTransfer.dropEffect = 'none';
+}
+document.addEventListener('dragover', bloquerDepot);
+document.addEventListener('drop', bloquerDepot);
+
 const config = configuration(location.hostname);
 if (!config.firebase.apiKey) {
   racine.replaceChildren(el('p', { class: 'alerte' }, 'Application non configurée : voir le fichier README.'));

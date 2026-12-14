@@ -21,10 +21,10 @@ Quand le compte commun paie, les parts des parents sont considérées comme pay�
 
 Une seule fois, si l'application était déjà en ligne. Les données de l'ancienne version ne sont pas reprises.
 
-1. Mettez en ligne la nouvelle version, puis attendez une dizaine de minutes (cache de GitHub Pages).
-2. **Firestore → Règles** : remplacez tout par le contenu de [`firestore.rules`](firestore.rules), puis **Publier**.
+1. **Firestore → Règles** : remplacez tout par le contenu de [`firestore.rules`](firestore.rules), puis **Publier**.
+2. Mettez en ligne la nouvelle version, puis attendez une dizaine de minutes (cache de GitHub Pages).
 3. **Firestore → Données** : supprimez les collections `membres`, `evenements`, `cadeaux` et `reglements`.
-   **Ne supprimez pas `roles`.**
+   **Ne supprimez pas `roles`.** D'anciens remboursements laissés en place fausseraient les dettes.
 4. Dans l'application, recréez les membres, avec pour les parents les mêmes prénoms que leur `membreId` dans `roles`.
 
 ## Mise en route

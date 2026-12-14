@@ -48,9 +48,10 @@ export function construireTableau(evenement, cadeaux) {
     for (const p of cadeau.participants) {
       const montant = parts ? parts[p] : null;
       ligne.cellules[p].cartes.push({ cadeauId: cadeau.id, montant });
-      for (const cible of [ligne.cellules[p], ligne, colonnes[p]]) ajouter(cible, montant);
+      for (const cible of [ligne.cellules[p], colonnes[p]]) ajouter(cible, montant);
     }
-    // Le total général compte un cadeau sans prix une seule fois.
+    // Sur la ligne et au total général, un cadeau sans prix compte une seule fois.
+    ajouter(ligne, parts ? cadeau.prixCentimes : null);
     ajouter(general, parts ? cadeau.prixCentimes : null);
 
     const partages = parts && repartir(parts, cadeau.enfants);
@@ -72,6 +73,8 @@ const memes = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 // Rend le même objet si rien ne change.
 export function deposer(cadeau, evenement, source, cible, mode = 'deplacer') {
   if (!cible) {
+    // Une carte prise dans la liste et lâchée sur la liste : geste annulé, rien à retirer.
+    if (!source) return cadeau;
     if (!cadeau.enfants.length && !cadeau.participants.length) return cadeau;
     return { ...cadeau, enfants: [], participants: [], parts: null };
   }

@@ -71,3 +71,14 @@ test('quand demander déplacer ou partager ; contenu étranger ignoré', () => {
   for (const t of ['', 'bonjour', '{}', '[1]', 'null', '{"cadeauId":"x","source":{"ligne":1}}']) assert.equal(lireGlisse(t), null, t);
   assert.deepEqual(lireGlisse('{"cadeauId":"velo","source":null}'), { cadeauId: 'velo', source: null });
 });
+
+test('lâcher sur la liste une carte prise dans la liste ne retire rien', () => {
+  const cadeau = c({ participants: ['mamie', 'nicolas'], parts: { mamie: 4000, nicolas: 1000 } });
+  assert.equal(deposer(cadeau, ev, null, null), cadeau);
+});
+
+test('un cadeau partagé sans prix compte une seule fois sur sa ligne', () => {
+  const t = construireTableau(ev, [g('x', null, ['leo'], ['nicolas', 'mamie'])]);
+  assert.deepEqual([t.lignes[0].sansPrix, t.sansPrix], [1, 1]);
+  assert.deepEqual([t.colonnes.nicolas.sansPrix, t.colonnes.mamie.sansPrix], [1, 1]);
+});
