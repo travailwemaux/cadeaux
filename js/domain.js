@@ -1,5 +1,8 @@
 // Calculs et règles de l'application, sans DOM ni Firebase.
 
+// Identifiant réservé : le compte commun, qui paie mais n'est pas une personne.
+export const COMMUN = 'commun';
+
 export function parsePrix(texte) {
   if (texte.trim() === '') return null;
   const net = texte.replace(/\s/g, '').replace(/€$/, '');
@@ -61,7 +64,7 @@ const sansAccents = (texte) => texte.trim().normalize('NFD').replace(/\p{Diacrit
 export function membreIdDepuisPrenom(prenom, idsExistants) {
   const base = sansAccents(prenom).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'membre';
   let id = base;
-  for (let n = 2; idsExistants.includes(id); n += 1) id = `${base}-${n}`;
+  for (let n = 2; id === COMMUN || idsExistants.includes(id); n += 1) id = `${base}-${n}`;
   return id;
 }
 
@@ -69,15 +72,56 @@ export function prenomPris(prenom, membres, saufId) {
   return membres.some((m) => m.id !== saufId && sansAccents(m.prenom) === sansAccents(prenom));
 }
 
-export function validerCadeau(cadeau, evenement, moi) {
-  const { libelle, beneficiaireId, prixCentimes, imageUrl, acheteurId, rembourseurs } = cadeau;
+export function validerEvenement({ nom, enfants, participants }, membres) {
+  const type = new Map(membres.map((m) => [m.id, m.type]));
+  const erreurs = [];
+  if (!nom.trim()) erreurs.push('Indiquez un nom.');
+  if (!enfants.length || enfants.some((id) => type.get(id) !== 'enfant')) {
+    erreurs.push('Choisissez au moins un enfant.');
+  }
+  if (participants.some((id) => type.get(id) !== 'adulte')) {
+    erreurs.push('Un participant doit être un adulte.');
+  }
+  return erreurs;
+}
+
+const sommeExacte = (parts, prixCentimes, participants) => {
+  const ids = Object.keys(parts);
+  return ids.length === participants.length
+    && participants.every((id) => Number.isInteger(parts[id]) && parts[id] >= 0)
+    && ids.reduce((total, id) => total + parts[id], 0) === prixCentimes;
+};
+
+// Part de chaque participant ; null tant qu'il manque le prix ou les participants.
+export function partsDe({ prixCentimes, participants, parts }) {
+  if (!prixCentimes || !participants.length) return null;
+  if (parts && sommeExacte(parts, prixCentimes, participants)) return parts;
+  return partager(prixCentimes, participants);
+}
+
+// Des parts égales ne sont pas enregistrées : elles suivront le prix.
+export function normaliserParts(parts, prixCentimes, participants) {
+  if (!parts || !prixCentimes) return null;
+  const egales = partager(prixCentimes, participants);
+  return participants.every((id) => parts[id] === egales[id]) ? null : parts;
+}
+
+export function validerCadeau(cadeau, evenement, parents) {
+  const { libelle, prixCentimes, imageUrl, payeurId, enfants, participants, parts } = cadeau;
   const erreurs = [];
   if (!libelle.trim()) erreurs.push('Indiquez un libellé.');
-  if (!evenement.participants.includes(beneficiaireId)) erreurs.push('Choisissez un bénéficiaire parmi les participants.');
-  if (beneficiaireId === moi) erreurs.push('Vous ne pouvez pas saisir un cadeau pour vous-même.');
-  if (acheteurId && !prixCentimes) erreurs.push('Indiquez le prix d’un cadeau acheté.');
-  if (beneficiaireId && (acheteurId === beneficiaireId || rembourseurs.includes(beneficiaireId))) {
-    erreurs.push('Le bénéficiaire ne peut ni acheter ni rembourser son cadeau.');
+  if (enfants.some((id) => !evenement.enfants.includes(id))) {
+    erreurs.push('Choisissez un enfant de l’événement.');
+  }
+  if (participants.some((id) => !evenement.participants.includes(id))) {
+    erreurs.push('Choisissez des participants de l’événement.');
+  }
+  if (payeurId && ![COMMUN, ...parents, ...evenement.participants].includes(payeurId)) {
+    erreurs.push('« Payé par » doit être un parent, le compte commun ou un participant.');
+  }
+  if (payeurId && !prixCentimes) erreurs.push('Indiquez le prix d’un cadeau acheté.');
+  if (parts && !(prixCentimes && sommeExacte(parts, prixCentimes, participants))) {
+    erreurs.push('La somme des parts doit être égale au prix.');
   }
   if (imageUrl && !/^https:\/\//i.test(imageUrl)) {
     erreurs.push('Le lien de l’image doit être une adresse https (« https://… »).');
@@ -92,22 +136,33 @@ export function comptesDe(roles) {
   return [...new Set(roles.filter((r) => r.role === 'admin').map((r) => r.membreId))].sort();
 }
 
+export const parentsDe = comptesDe;
+
 // Comptes autorisés à voir un cadeau : tous sauf son bénéficiaire.
 export function visiblePour(cadeau, comptes) {
   return comptes.filter((id) => id !== cadeau.beneficiaireId);
 }
 
+const liensDe = ({ enfants = [], participants = [], payeurId }) => [...enfants, ...participants, payeurId];
+
 export function membreUtilise(id, { evenements, cadeaux, reglements, roles }) {
-  return evenements.some((e) => e.participants.includes(id))
-    || cadeaux.some((c) => c.beneficiaireId === id || c.acheteurId === id || c.rembourseurs.includes(id))
+  return evenements.some((e) => liensDe(e).includes(id))
+    || cadeaux.some((c) => liensDe(c).includes(id))
     || reglements.some((r) => r.deId === id || r.aId === id)
     || roles.some((r) => r.membreId === id);
 }
 
-export function retraitsImpossibles(evenement, participants, cadeaux, moi) {
-  // On ne voit pas ses propres cadeaux : on ne peut donc pas se retirer soi-même.
-  return evenement.participants.filter((id) => !participants.includes(id)
-    && (id === moi || cadeaux.some((c) => c.evenementId === evenement.id && c.beneficiaireId === id)));
+export function retraitsImpossibles(evenement, { enfants, participants }, cadeaux, reglements, parents) {
+  const retires = [
+    ...evenement.enfants.filter((id) => !enfants.includes(id)),
+    ...evenement.participants.filter((id) => !participants.includes(id)),
+  ];
+  const ici = (x) => x.evenementId === evenement.id;
+  // Un parent peut toujours avoir payé, même sans être participant.
+  const utilise = (id) => cadeaux.filter(ici).some((c) => c.enfants.includes(id) || c.participants.includes(id)
+      || (c.payeurId === id && !parents.includes(id)))
+    || reglements.filter(ici).some((r) => r.deId === id || r.aId === id);
+  return retires.filter(utilise).sort();
 }
 
 export function grouperParBeneficiaire(cadeaux, membres) {

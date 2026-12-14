@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   parsePrix, formatEuros, partager, soldes, lignesPour,
   membreIdDepuisPrenom, prenomPris, validerCadeau, visiblePour, comptesDe, membreUtilise,
-  retraitsImpossibles, grouperParBeneficiaire, phraseSolde, problemeRoles, cadeauxMalMarques,
+  retraitsImpossibles, grouperParBeneficiaire, parentsDe, validerEvenement, partsDe, normaliserParts, phraseSolde, problemeRoles, cadeauxMalMarques,
 } from '../js/domain.js';
 
 const c = (o) => ({ beneficiaireId: 'noe', prixCentimes: null, acheteurId: null, rembourseurs: [], ...o });
@@ -59,54 +59,11 @@ test('identifiant stable', () => {
   assert.equal(prenomPris('Noé', [{ id: 'x', prenom: 'Noé' }], 'x'), false);
 });
 
-const ev = { participants: ['noe'] };
-const ok = { libelle: 'Lego', beneficiaireId: 'noe', prixCentimes: 4500, imageUrl: null, acheteurId: 'paul', rembourseurs: ['marie'] };
-
-test('cadeau valide, avec ou sans acheteur', () => {
-  assert.deepEqual(validerCadeau(ok, ev, 'sacha'), []);
-  assert.match(validerCadeau(ok, ev, 'noe').join(' '), /vous-même/);
-  assert.deepEqual(validerCadeau({ ...ok, acheteurId: null, prixCentimes: null }, ev, 'sacha'), []);
-  assert.deepEqual(validerCadeau({ ...ok, imageUrl: 'https://exemple.fr/a.png' }, ev, 'sacha'), []);
-});
-
-test('refus', () => {
-  for (const [modif, motif] of [
-    [{ libelle: '  ' }, /libellé/i], [{ beneficiaireId: 'zoe' }, /bénéficiaire/i],
-    [{ prixCentimes: null }, /prix/i], [{ acheteurId: 'noe' }, /bénéficiaire/i],
-    [{ rembourseurs: ['noe'] }, /bénéficiaire/i],
-    [{ imageUrl: 'data:image/png;base64,AAAA' }, /https/], [{ imageUrl: 'http://x.fr/a.png' }, /https/],
-    [{ imageUrl: `https://x.fr/${'a'.repeat(3000)}` }, /trop long/],
-  ]) assert.match(validerCadeau({ ...ok, ...modif }, ev, 'sacha').join(' '), motif, JSON.stringify(modif).slice(0, 80));
-});
-
 test('surprise : un cadeau n’est visible que des comptes qui n’en sont pas bénéficiaires', () => {
   const comptes = comptesDe([{ role: 'admin', membreId: 'sacha' }, { role: 'admin', membreId: 'alix' }]);
   assert.deepEqual(comptes, ['alix', 'sacha']);
   assert.deepEqual(visiblePour({ beneficiaireId: 'alix' }, comptes), ['sacha']);
   assert.deepEqual(visiblePour({ beneficiaireId: 'noe' }, comptes), ['alix', 'sacha']);
-});
-
-test('un membre utilisé quelque part ne se supprime pas', () => {
-  const vide = { evenements: [], cadeaux: [], reglements: [], roles: [] };
-  const cadeau = { beneficiaireId: 'x', acheteurId: null, rembourseurs: [] };
-  assert.equal(membreUtilise('m', vide), false);
-  for (const usage of [
-    { evenements: [{ participants: ['m'] }] },
-    { cadeaux: [{ ...cadeau, beneficiaireId: 'm' }] },
-    { cadeaux: [{ ...cadeau, acheteurId: 'm' }] },
-    { cadeaux: [{ ...cadeau, rembourseurs: ['m'] }] },
-    { reglements: [{ deId: 'm', aId: 'x' }] },
-    { reglements: [{ deId: 'x', aId: 'm' }] },
-    { roles: [{ membreId: 'm' }] },
-  ]) assert.equal(membreUtilise('m', { ...vide, ...usage }), true, JSON.stringify(usage));
-});
-
-test('on ne retire ni un participant qui a des cadeaux, ni soi-même', () => {
-  const cadeaux = [{ evenementId: 'noel', beneficiaireId: 'noe' }, { evenementId: 'autre', beneficiaireId: 'lina' }];
-  const noel = { id: 'noel', participants: ['noe', 'lina', 'rosa', 'sacha'] };
-  assert.deepEqual(retraitsImpossibles(noel, ['rosa', 'sacha'], cadeaux, 'sacha'), ['noe']);
-  assert.deepEqual(retraitsImpossibles(noel, ['noe'], cadeaux, 'sacha'), ['sacha']);
-  assert.deepEqual(retraitsImpossibles(noel, ['noe', 'sacha'], cadeaux, 'sacha'), []);
 });
 
 test('cadeaux groupés par bénéficiaire, dans l’ordre des prénoms puis des libellés', () => {
@@ -146,4 +103,66 @@ test('repère les cadeaux dont la visibilité ne correspond plus aux comptes', (
     { id: '3', beneficiaireId: 'noe', visiblePour: ['sacha', 'alix'] },
   ];
   assert.deepEqual(cadeauxMalMarques(cadeaux, comptes).map((c) => [c.id, c.visiblePour]), [['1', ['sacha']], ['2', comptes]]);
+});
+
+const ev = { id: 'noel', nom: 'Noël', enfants: ['leo', 'julie'], participants: ['nicolas', 'charlotte', 'mamie'] };
+const parents = ['charlotte', 'nicolas'];
+const ok = { libelle: 'Lego', prixCentimes: 4500, imageUrl: null, payeurId: 'commun',
+  enfants: ['leo'], participants: ['mamie', 'nicolas'], parts: null };
+
+test('les parents sont les membres reliés aux comptes', () => {
+  assert.deepEqual(parentsDe([{ role: 'admin', membreId: 'nicolas' }, { role: 'admin', membreId: 'charlotte' }, { role: 'x', membreId: 'z' }]), parents);
+});
+
+test('cadeau : libellé seul suffit, puis chaque refus', () => {
+  assert.deepEqual(validerCadeau(ok, ev, parents), []);
+  assert.deepEqual(validerCadeau({ ...ok, prixCentimes: null, payeurId: null, enfants: [], participants: [] }, ev, parents), []);
+  assert.deepEqual(validerCadeau({ ...ok, payeurId: 'charlotte' }, { ...ev, participants: ['mamie', 'nicolas'] }, parents), []);
+  for (const [modif, motif] of [
+    [{ libelle: ' ' }, /libellé/i], [{ prixCentimes: null }, /prix/i], [{ enfants: ['zoe'] }, /enfant/i],
+    [{ participants: ['zoe'] }, /participant/i], [{ payeurId: 'zoe' }, /payé/i],
+    [{ parts: { mamie: 1000, nicolas: 1000 } }, /somme/i], [{ parts: { mamie: 4500 } }, /somme|parts/i],
+    [{ imageUrl: 'http://x.fr/a.png' }, /https/], [{ imageUrl: `https://x.fr/${'a'.repeat(3000)}` }, /trop long/],
+  ]) assert.match(validerCadeau({ ...ok, ...modif }, ev, parents).join(' '), motif, JSON.stringify(modif).slice(0, 60));
+});
+
+test('parts : égales par défaut, personnalisées si cohérentes, sinon égales', () => {
+  assert.deepEqual(partsDe(ok), { mamie: 2250, nicolas: 2250 });
+  assert.deepEqual(partsDe({ ...ok, parts: { mamie: 3500, nicolas: 1000 } }), { mamie: 3500, nicolas: 1000 });
+  assert.deepEqual(partsDe({ ...ok, parts: { mamie: 4500 } }), { mamie: 2250, nicolas: 2250 });
+  assert.deepEqual(partsDe({ ...ok, parts: { mamie: 100, nicolas: 100 } }), { mamie: 2250, nicolas: 2250 });
+  assert.equal(partsDe({ ...ok, prixCentimes: null }), null);
+  assert.equal(partsDe({ ...ok, participants: [] }), null);
+  assert.equal(normaliserParts({ mamie: 2250, nicolas: 2250 }, 4500, ['nicolas', 'mamie']), null);
+  assert.deepEqual(normaliserParts({ mamie: 3500, nicolas: 1000 }, 4500, ['nicolas', 'mamie']), { mamie: 3500, nicolas: 1000 });
+});
+
+test('événement : un nom, au moins un enfant, des participants adultes', () => {
+  const membres = [{ id: 'leo', type: 'enfant' }, { id: 'mamie', type: 'adulte' }];
+  const bon = { nom: 'Noël', enfants: ['leo'], participants: ['mamie'] };
+  assert.deepEqual(validerEvenement(bon, membres), []);
+  assert.match(validerEvenement({ ...bon, nom: '' }, membres).join(' '), /nom/i);
+  assert.match(validerEvenement({ ...bon, enfants: [] }, membres).join(' '), /enfant/i);
+  assert.match(validerEvenement({ ...bon, participants: ['leo'] }, membres).join(' '), /participant/i);
+});
+
+test('retraits et suppressions bloqués quand le membre est utilisé', () => {
+  const cadeaux = [{ ...ok, evenementId: 'noel', payeurId: 'charlotte' }, { ...ok, evenementId: 'autre', enfants: ['julie'] }];
+  const regl = [{ evenementId: 'noel', deId: 'julie', aId: 'commun' }];
+  const sans = (nouveau) => retraitsImpossibles(ev, nouveau, cadeaux, [], parents);
+  assert.deepEqual(sans({ enfants: ['julie'], participants: ['charlotte'] }), ['leo', 'mamie', 'nicolas']);
+  assert.deepEqual(sans({ enfants: ['leo'], participants: ['mamie', 'nicolas'] }), []);
+  assert.deepEqual(retraitsImpossibles(ev, { enfants: ['leo'], participants: ev.participants }, [], regl, parents), ['julie']);
+  const vide = { evenements: [], cadeaux: [], reglements: [], roles: [] };
+  assert.equal(membreUtilise('m', vide), false);
+  const c = { enfants: [], participants: [], payeurId: null };
+  for (const usage of [{ evenements: [{ enfants: ['m'], participants: [] }] }, { evenements: [{ enfants: [], participants: ['m'] }] },
+    { cadeaux: [{ ...c, enfants: ['m'] }] }, { cadeaux: [{ ...c, participants: ['m'] }] }, { cadeaux: [{ ...c, payeurId: 'm' }] },
+    { reglements: [{ deId: 'm' }] }, { reglements: [{ aId: 'm' }] }, { roles: [{ membreId: 'm' }] }]) {
+    assert.equal(membreUtilise('m', { ...vide, ...usage }), true, JSON.stringify(usage));
+  }
+});
+
+test('l’identifiant « commun » est réservé', () => {
+  assert.equal(membreIdDepuisPrenom('Commun', []), 'commun-2');
 });
