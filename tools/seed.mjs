@@ -36,8 +36,12 @@ await env.withSecurityRulesDisabled(async (ctx) => {
     await poser(`membres/${id}`, { prenom });
   }
   await poser('evenements/noel-2026', {
-    nom: 'Noël 2026', date: '2026-12-25', enfants: ['leo', 'julie'], participants: ['sacha', 'alix', 'mamie'],
+    nom: 'Noël 2026', date: '2026-12-25', beneficiaires: ['leo', 'julie', 'mamie'], donateurs: ['sacha', 'alix', 'mamie'],
   });
+  for (const [id, membreId, libelle, prixCentimes] of [['lego', 'leo', 'Lego pompiers', 4500],
+    ['velo', 'leo', 'Draisienne', 5000], ['echarpe', 'julie', 'Écharpe', 2000]]) {
+    await poser(`idees/${id}`, { membreId, libelle, prixCentimes, imageUrl: null });
+  }
 });
 await env.cleanup();
 console.log('Comptes d’essai : parent1@test.local et parent2@test.local');

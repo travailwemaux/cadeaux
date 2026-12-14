@@ -8,6 +8,12 @@ import { doc, setDoc } from 'firebase/firestore';
 import { configuration } from '../js/config.js';
 import { creerDepot } from '../js/data.js';
 
+// Ports ajustables pour tester à côté d'émulateurs déjà ouverts.
+const ports = {
+  portAuth: Number(process.env.PORT_AUTH ?? 9099),
+  portFirestore: Number(process.env.PORT_FIRESTORE ?? 8080),
+};
+const AUTH = `http://127.0.0.1:${ports.portAuth}`;
 const config = configuration('localhost');
 const MDP = 'essai-1234';
 const depots = [];
@@ -19,7 +25,7 @@ let sessionAdmin;
 let sessionLecteur;
 
 const depot = (nom, options = {}) => {
-  const d = creerDepot({ ...config, nom, ...options });
+  const d = creerDepot({ ...config, ...ports, nom, ...options });
   depots.push(d);
   return d;
 };
@@ -51,11 +57,11 @@ const tousLesCadeaux = async () => (await admin.lireUtilisations()).cadeaux;
 
 const cadeau = (o = {}) => ({
   evenementId: 'noel', libelle: 'Lego', prixCentimes: 4500, imageUrl: null, payeurId: 'commun',
-  enfants: ['leo'], participants: ['rosa'], parts: null, ...o,
+  beneficiaires: ['leo'], donateurs: ['rosa'], parts: null, ...o,
 });
 
 before(async () => {
-  await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-cadeaux/accounts', { method: 'DELETE' });
+  await fetch(`${AUTH}/emulator/v1/projects/demo-cadeaux/accounts`, { method: 'DELETE' });
   env = await initializeTestEnvironment({
     projectId: 'demo-cadeaux',
     firestore: { rules: readFileSync('firestore.rules', 'utf8') },
@@ -64,7 +70,7 @@ before(async () => {
 
   const app = initializeApp(config.firebase, 'creation');
   const auth = getAuth(app);
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectAuthEmulator(auth, AUTH, { disableWarnings: true });
   const uid = async (email) => (await createUserWithEmailAndPassword(auth, email, MDP)).user.uid;
   const roles = {
     [await uid('admin@test.local')]: { role: 'admin', membreId: 'sacha' },
@@ -104,7 +110,7 @@ test('membres et événements se partagent ; corriger un prénom garde la marque
   for (const [id, prenom] of [['leo', 'Léo'], ['sacha', 'Sacha'], ['rosa', 'Rosa']]) {
     await admin.enregistrerMembre(id, { prenom });
   }
-  await admin.enregistrerEvenement('noel', { nom: 'Noël', date: null, enfants: ['leo'], participants: ['rosa', 'sacha'] });
+  await admin.enregistrerEvenement('noel', { nom: 'Noël', date: null, beneficiaires: ['leo'], donateurs: ['rosa', 'sacha'] });
   await lecteur.enregistrerCadeau('marque', cadeau(), ['leo', 'rosa', 'commun']);
   await lecteur.enregistrerMembre('rosa', { prenom: 'Rosy' });
   const membres = await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => l.some((m) => m.prenom === 'Rosy'));
@@ -118,8 +124,8 @@ test('membres et événements se partagent ; corriger un prénom garde la marque
 });
 
 const voit = (d, evenement, attendus) => attendre(
-  (cb, ko) => d.observerCadeaux(evenement, cb, ko),
-  (l) => l.map((c) => c.id).sort().join() === attendus);
+  (cb, ko) => d.observerCadeaux(cb, ko),
+  (l) => l.filter((c) => c.evenementId === evenement).map((c) => c.id).sort().join() === attendus);
 
 test('les deux parents voient les mêmes cadeaux, événement par événement', async () => {
   await admin.enregistrerCadeau('un', cadeau());
@@ -131,13 +137,14 @@ test('les deux parents voient les mêmes cadeaux, événement par événement', 
 
 test('d’anciens documents sans listes sont lus avec des listes vides', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
-    await setDoc(doc(ctx.firestore(), 'evenements/vieux'), { nom: 'Vieux', date: null, participants: ['rosa'] });
+    await setDoc(doc(ctx.firestore(), 'evenements/vieux'), { nom: 'Vieux', date: null, donateurs: ['rosa'] });
     await setDoc(doc(ctx.firestore(), 'cadeaux/vieux'), { evenementId: 'vieux', libelle: 'x', beneficiaireId: 'leo' });
   });
   const evs = await attendre((cb, ko) => admin.observerEvenements(cb, ko), (l) => l.some((e) => e.id === 'vieux'));
-  assert.deepEqual(evs.find((e) => e.id === 'vieux').enfants, []);
-  const [vieux] = await attendre((cb, ko) => admin.observerCadeaux('vieux', cb, ko), (l) => l.length === 1);
-  assert.deepEqual([vieux.enfants, vieux.participants], [[], []]);
+  assert.deepEqual(evs.find((e) => e.id === 'vieux').beneficiaires, []);
+  const tous = await attendre((cb, ko) => admin.observerCadeaux(cb, ko), (l) => l.some((c) => c.id === 'vieux'));
+  const vieux = tous.find((c) => c.id === 'vieux');
+  assert.deepEqual([vieux.beneficiaires, vieux.donateurs], [[], []]);
   await admin.supprimerEvenement('vieux');
 });
 
@@ -175,7 +182,7 @@ test('supprimer un membre, un cadeau et un règlement', async () => {
   await admin.supprimerCadeau('ailleurs');
   await admin.supprimerReglement('labas');
   await admin.supprimerMembre('leo');
-  assert.deepEqual(await admin.lireUtilisations(), { cadeaux: [], reglements: [] });
+  assert.deepEqual(await admin.lireUtilisations(), { idees: [], cadeaux: [], reglements: [] });
   await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => !l.some((m) => m.id === 'leo'));
 });
 
@@ -192,6 +199,25 @@ test('photo : ajoutée, conservée, puis retirée', async () => {
   await admin.supprimerMembre('pia');
 });
 
+test('idée : partagée entre parents, marque le membre ; « ideeId » suit le cadeau', async () => {
+  await admin.enregistrerMembre('tom', { prenom: 'Tom' });
+  await admin.enregistrerIdee('i1', { membreId: 'tom', libelle: 'Puzzle', prixCentimes: 1200, imageUrl: null }, ['tom']);
+  const [idee] = await attendre((cb, ko) => lecteur.observerIdees(cb, ko), (l) => l.length === 1);
+  assert.deepEqual(idee, { id: 'i1', membreId: 'tom', libelle: 'Puzzle', prixCentimes: 1200, imageUrl: null });
+  const membres = await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => l.some((m) => m.id === 'tom' && m.reference));
+  assert.ok(membres);
+  assert.equal((await admin.lireUtilisations()).idees.length, 1);
+  await admin.enregistrerCadeau('avec', cadeau({ ideeId: 'i1' }));
+  await admin.enregistrerCadeau('sans', cadeau());
+  const lus = (await admin.lireUtilisations()).cadeaux;
+  assert.equal(lus.find((c) => c.id === 'avec').ideeId, 'i1');
+  assert.ok(!('ideeId' in lus.find((c) => c.id === 'sans')));
+  await admin.supprimerCadeau('avec');
+  await admin.supprimerCadeau('sans');
+  await admin.supprimerIdee('i1');
+  await admin.supprimerMembre('tom');
+});
+
 test('serveur injoignable : ni écriture silencieuse, ni liste prétendue vide', async () => {
   const loin = depot('injoignable', { portFirestore: 8089, delaiEcriture: 500 });
   const indisponible = (e) => e.code === 'unavailable';
@@ -200,7 +226,7 @@ test('serveur injoignable : ni écriture silencieuse, ni liste prétendue vide',
   await assert.rejects(loin.lireUtilisations(), indisponible);
   await assert.rejects(loin.supprimerEvenement('noel'), indisponible);
   const recus = [];
-  const arret = loin.observerCadeaux('noel', (l) => recus.push(l), () => {});
+  const arret = loin.observerCadeaux((l) => recus.push(l), () => {});
   await new Promise((r) => setTimeout(r, 1500));
   arret();
   assert.deepEqual(recus, []);

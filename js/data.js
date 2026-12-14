@@ -11,16 +11,16 @@ import { COMMUN } from './domain.js';
 
 const avecId = (document) => ({ id: document.id, ...document.data() });
 // D'anciens documents peuvent ne pas avoir ces listes : ils ne doivent pas bloquer l'écran.
-const avecListes = (x) => ({ ...x, enfants: x.enfants ?? [], participants: x.participants ?? [] });
+const avecListes = (x) => ({ ...x, beneficiaires: x.beneficiaires ?? [], donateurs: x.donateurs ?? [] });
 
 export function creerDepot({
-  firebase, emulateurs, enLigne = () => true, nom, portFirestore = 8080, delaiEcriture = 10000,
+  firebase, emulateurs, enLigne = () => true, nom, portFirestore = 8080, portAuth = 9099, delaiEcriture = 10000,
 }) {
   const app = initializeApp(firebase, nom);
   const auth = getAuth(app);
   const db = getFirestore(app);
   if (emulateurs) {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    connectAuthEmulator(auth, `http://127.0.0.1:${portAuth}`, { disableWarnings: true });
     connectFirestoreEmulator(db, '127.0.0.1', portFirestore);
   }
 
@@ -64,6 +64,15 @@ export function creerDepot({
     await borner(deleteDoc(doc(db, nomCollection, id)));
   };
 
+  const enregistrerEtMarquer = async (nomCollection, id, donnees, aMarquer) => {
+    exigerReseau();
+    const lot = writeBatch(db);
+    lot.set(doc(db, nomCollection, id), donnees);
+    aMarquer.filter((membreId) => membreId !== COMMUN).forEach((membreId) =>
+      lot.set(doc(db, 'membres', membreId), { reference: true }, { merge: true }));
+    await borner(lot.commit());
+  };
+
   return {
     connecter: (email, motDePasse) => signInWithEmailAndPassword(auth, email, motDePasse),
     deconnecter: () => signOut(auth),
@@ -88,8 +97,8 @@ export function creerDepot({
     observerMembres: (rappel, surErreur) => observer(collection(db, 'membres'), rappel, surErreur),
     observerEvenements: (rappel, surErreur) => observer(collection(db, 'evenements'), rappel, surErreur, avecListes),
     observerRoles: (rappel, surErreur) => observer(collection(db, 'roles'), rappel, surErreur),
-    observerCadeaux: (evenementId, rappel, surErreur) =>
-      observer(de('cadeaux', evenementId), rappel, surErreur, avecListes),
+    observerIdees: (rappel, surErreur) => observer(collection(db, 'idees'), rappel, surErreur),
+    observerCadeaux: (rappel, surErreur) => observer(collection(db, 'cadeaux'), rappel, surErreur, avecListes),
     observerReglements: (evenementId, rappel, surErreur) =>
       observer(de('reglements', evenementId), rappel, surErreur),
 
@@ -103,25 +112,24 @@ export function creerDepot({
       if (photo !== undefined) donnees.photo = photo ?? deleteField();
       await borner(setDoc(doc(db, 'membres', id), donnees, { merge: true }));
     },
-    enregistrerEvenement: (id, { nom: titre, date, enfants, participants }) =>
-      enregistrer('evenements', id, { nom: titre, date, enfants, participants }),
+    enregistrerEvenement: (id, { nom: titre, date, beneficiaires, donateurs }) =>
+      enregistrer('evenements', id, { nom: titre, date, beneficiaires, donateurs }),
 
-    // « aMarquer » : membres cités par le cadeau, qu'on ne pourra plus supprimer.
-    async enregistrerCadeau(id, cadeau, aMarquer = []) {
-      exigerReseau();
-      const { evenementId, libelle, prixCentimes, imageUrl, payeurId, enfants, participants, parts } = cadeau;
-      const lot = writeBatch(db);
-      lot.set(doc(db, 'cadeaux', id),
-        { evenementId, libelle, prixCentimes, imageUrl, payeurId, enfants, participants, parts });
-      aMarquer.filter((membreId) => membreId !== COMMUN).forEach((membreId) =>
-        lot.set(doc(db, 'membres', membreId), { reference: true }, { merge: true }));
-      await borner(lot.commit());
+    // « aMarquer » : membres cités, qu'on ne pourra plus supprimer.
+    enregistrerIdee: (id, { membreId, libelle, prixCentimes, imageUrl }, aMarquer = []) =>
+      enregistrerEtMarquer('idees', id, { membreId, libelle, prixCentimes, imageUrl }, aMarquer),
+    enregistrerCadeau(id, cadeau, aMarquer = []) {
+      const { evenementId, libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts, ideeId } = cadeau;
+      const donnees = { evenementId, libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts };
+      if (ideeId) donnees.ideeId = ideeId;
+      return enregistrerEtMarquer('cadeaux', id, donnees, aMarquer);
     },
     enregistrerReglement: (id, { evenementId, deId, aId, montantCentimes }) =>
       enregistrer('reglements', id, { evenementId, deId, aId, montantCentimes, date: new Date().toISOString() }),
 
     supprimerMembre: (id) => supprimer('membres', id),
     supprimerCadeau: (id) => supprimer('cadeaux', id),
+    supprimerIdee: (id) => supprimer('idees', id),
     supprimerReglement: (id) => supprimer('reglements', id),
 
     async supprimerEvenement(id) {
@@ -135,9 +143,13 @@ export function creerDepot({
     },
 
     async lireUtilisations() {
-      const [cadeaux, reglements] = await Promise.all(
-        ['cadeaux', 'reglements'].map((nomCollection) => lire(collection(db, nomCollection))));
-      return { cadeaux: cadeaux.docs.map(avecId).map(avecListes), reglements: reglements.docs.map(avecId) };
+      const [idees, cadeaux, reglements] = await Promise.all(
+        ['idees', 'cadeaux', 'reglements'].map((nomCollection) => lire(collection(db, nomCollection))));
+      return {
+        idees: idees.docs.map(avecId),
+        cadeaux: cadeaux.docs.map(avecId).map(avecListes),
+        reglements: reglements.docs.map(avecId),
+      };
     },
 
     async fermer() {

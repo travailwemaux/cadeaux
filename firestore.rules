@@ -12,12 +12,13 @@ service cloud.firestore {
       allow read: if admin() || (request.auth != null && request.auth.uid == uid);
       allow write: if false;
     }
-    // Les deux parents voient et modifient tout : seuls les enfants reçoivent des cadeaux.
+    // Les deux parents voient et modifient tout, y compris les cadeaux qui leur sont destinés.
     // « commun » désigne le compte commun : ce ne peut pas être un membre.
     match /membres/{id} {
       allow read: if admin();
       allow write: if admin() && id != 'commun';
     }
+    match /idees/{id}      { allow read, write: if admin(); }
     match /evenements/{id} { allow read, write: if admin(); }
     match /cadeaux/{id}    { allow read, write: if admin(); }
     match /reglements/{id} { allow read, write: if admin(); }

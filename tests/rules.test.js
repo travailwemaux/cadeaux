@@ -17,7 +17,7 @@ before(async () => {
     await poser('roles/sacha', { role: 'admin', membreId: 'sacha' });
     await poser('roles/alix', { role: 'admin', membreId: 'alix' });
     await poser('roles/autre', { role: 'lecteur', membreId: 'rosa' });
-    await poser('cadeaux/pourAlix', { evenementId: 'noel', enfants: ['alix'] });
+    await poser('cadeaux/pourAlix', { evenementId: 'noel', beneficiaires: ['alix'] });
   });
 });
 
@@ -25,7 +25,7 @@ after(() => env?.cleanup());
 
 const invite = () => env.unauthenticatedContext().firestore();
 const compte = (uid) => env.authenticatedContext(uid).firestore();
-const DONNEES = ['membres', 'evenements', 'cadeaux', 'reglements'];
+const DONNEES = ['membres', 'idees', 'evenements', 'cadeaux', 'reglements'];
 
 test('sans connexion ou sans rôle « admin », rien n’est lisible ni modifiable', async () => {
   for (const db of [invite(), compte('inconnu'), compte('autre')]) {

@@ -12,23 +12,46 @@ export function cadrageCarre(largeur, hauteur) {
   };
 }
 
-export async function reduirePhoto(fichier) {
-  let image;
+const GRAND_COTE_MAX = 480;
+
+export function cadrageEntier(largeur, hauteur) {
+  const echelle = Math.min(1, GRAND_COTE_MAX / Math.max(largeur, hauteur));
+  return { largeur: Math.round(largeur * echelle), hauteur: Math.round(hauteur * echelle) };
+}
+
+async function ouvrir(fichier) {
   try {
-    image = await createImageBitmap(fichier, { imageOrientation: 'from-image' });
+    return await createImageBitmap(fichier, { imageOrientation: 'from-image' });
   } catch {
     throw new Error(ILLISIBLE);
   }
-  const { sx, sy, cote, taille } = cadrageCarre(image.width, image.height);
+}
+
+// Dessine la partie « source » de l'image dans un JPEG de la taille voulue.
+function enJpeg(image, [sx, sy, sl, sh], largeur, hauteur) {
   const toile = document.createElement('canvas');
-  toile.width = taille;
-  toile.height = taille;
+  toile.width = largeur;
+  toile.height = hauteur;
   const dessin = toile.getContext('2d');
   // Le JPEG n'a pas de transparence : sans fond blanc, un PNG transparent devient noir.
   dessin.fillStyle = '#fff';
-  dessin.fillRect(0, 0, taille, taille);
+  dessin.fillRect(0, 0, largeur, hauteur);
   dessin.imageSmoothingQuality = 'high';
-  dessin.drawImage(image, sx, sy, cote, cote, 0, 0, taille, taille);
+  dessin.drawImage(image, sx, sy, sl, sh, 0, 0, largeur, hauteur);
   image.close();
   return toile.toDataURL('image/jpeg', 0.85);
+}
+
+// Photo d'un membre : recadrée en carré.
+export async function reduirePhoto(fichier) {
+  const image = await ouvrir(fichier);
+  const { sx, sy, cote, taille } = cadrageCarre(image.width, image.height);
+  return enJpeg(image, [sx, sy, cote, cote], taille, taille);
+}
+
+// Image d'un cadeau : entière.
+export async function reduireImage(fichier) {
+  const image = await ouvrir(fichier);
+  const { largeur, hauteur } = cadrageEntier(image.width, image.height);
+  return enJpeg(image, [0, 0, image.width, image.height], largeur, hauteur);
 }
