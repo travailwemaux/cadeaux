@@ -8,16 +8,18 @@ import * as idees from './views/idees.js';
 import * as evenements from './views/evenements.js';
 import * as evenement from './views/evenement.js';
 import * as depenses from './views/depenses.js';
+import * as tableau from './views/tableau.js';
 
 // [adresse, vue, entrée du menu]
 const ROUTES = [
+  [/^tableau(\/(?<id>[^/]+))?$/, tableau, 'tableau'],
   [/^evenements$/, evenements, 'evenements'],
   [/^evenements\/(?<id>[^/]+)$/, evenement, 'evenements'],
   [/^evenements\/(?<id>[^/]+)\/depenses$/, depenses, 'evenements'],
   [/^idees$/, idees, 'idees'],
   [/^membres$/, membres, 'membres'],
 ];
-const PAGE_PAR_DEFAUT = 'evenements';
+const PAGE_PAR_DEFAUT = 'tableau';
 
 const racine = document.getElementById('app');
 const abonnes = new Set();

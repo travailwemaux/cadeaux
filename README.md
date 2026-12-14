@@ -18,7 +18,8 @@ Le menu à gauche donne accès aux pages. Sur un écran étroit, il s'ouvre avec
 - **Dépenses et remboursements** (onglet d'un événement) : total acheté, reste à acheter, qui a payé et qui doit
   quoi. Saisissez le montant rendu puis « Remboursé » ; « Annuler » revient en arrière. Quand le compte commun
   paie, les parts des parents sont considérées comme réglées.
-- **Tableau de bord** : à venir.
+- **Tableau de bord** (page d'accueil) : choisissez un événement pour voir le budget, qui offre à qui et ce qui
+  reste à faire (à acheter, personnes sans cadeau, remboursements).
 
 Le prix n'est obligatoire qu'une fois le cadeau acheté (« Payé par »). On ne s'offre pas un cadeau à soi-même.
 

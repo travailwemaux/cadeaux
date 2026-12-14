@@ -2,7 +2,7 @@
 import { el } from './dom.js';
 
 const PAGES = [
-  ['Tableau de bord'],
+  ['Tableau de bord', 'tableau'],
   ['Événements', 'evenements'],
   ['Idées cadeaux', 'idees'],
   ['Membres', 'membres'],
@@ -18,7 +18,6 @@ export function creerCoquille({ deconnecter }) {
   const menu = el('nav', { class: 'menu', id: 'menu', 'aria-label': 'Menu principal' },
     logo(),
     PAGES.map(([libelle, page]) => {
-      if (!page) return el('span', { class: 'entree inactive' }, libelle, el('small', {}, 'bientôt'));
       const lien = el('a', { class: 'entree', href: `#/${page}`, onclick: () => fermerMenu() }, libelle);
       liens.set(page, lien);
       return lien;
