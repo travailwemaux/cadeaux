@@ -143,3 +143,31 @@ button.carte-cadeau {
 .etat { padding: 1px .6rem; border-radius: 99px; font-size: .78rem; font-weight: 600; overflow-wrap: anywhere; }
 .achete { background: #d9efe3; color: #1f6b4a; }
 .a-acheter { background: #fff4d6; color: #8a5a00; }
+
+/* Événements */
+fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; font-size: .9rem; font-weight: 600; }
+.coche { display: flex; align-items: center; gap: .6rem; min-height: 44px; margin: 0; font-size: 1rem; font-weight: 400; }
+.coche input { flex: none; width: 22px; min-height: 22px; margin: 0; accent-color: var(--violet); }
+.groupes { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.groupes fieldset { flex: 1; min-width: 9rem; }
+.grille.large-grille { grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); }
+.carte-evenement {
+  display: flex; flex-direction: column; gap: .5rem; min-width: 0; padding: 1.1rem; color: inherit;
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.ronds { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.rond.mini { width: 24px; height: 24px; font-size: .7rem; }
+.pied .pour { flex-basis: 100%; overflow-wrap: anywhere; }
+.titre > div { min-width: 0; overflow-wrap: anywhere; }
+.onglets {
+  display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; padding: 4px; border-radius: 22px; background: #eef0f4;
+}
+.onglets > span { padding: .35rem 1rem; border-radius: 18px; color: var(--discret); font-weight: 600; }
+.onglets .actif { background: var(--carte); color: var(--texte); }
+.onglets small { font-weight: 400; }
+.resume { overflow-wrap: anywhere; }
+button.ajout {
+  min-height: 12rem; padding: 1rem; border: 2px dashed #cfcde9; border-radius: 16px; background: transparent;
+  color: var(--violet); overflow-wrap: anywhere; min-width: 0;
+}

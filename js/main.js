@@ -5,13 +5,17 @@ import { creerCoquille } from './coquille.js';
 import * as login from './views/login.js';
 import * as membres from './views/membres.js';
 import * as idees from './views/idees.js';
+import * as evenements from './views/evenements.js';
+import * as evenement from './views/evenement.js';
 
 // [adresse, vue, entrée du menu]
 const ROUTES = [
+  [/^evenements$/, evenements, 'evenements'],
+  [/^evenements\/(?<id>[^/]+)$/, evenement, 'evenements'],
   [/^idees$/, idees, 'idees'],
   [/^membres$/, membres, 'membres'],
 ];
-const PAGE_PAR_DEFAUT = 'membres';
+const PAGE_PAR_DEFAUT = 'evenements';
 
 const racine = document.getElementById('app');
 const abonnes = new Set();
@@ -77,6 +81,7 @@ function ouvrirSession(depot, session) {
     session,
     etat,
     surChangement(fn) { abonnes.add(fn); return () => abonnes.delete(fn); },
+    naviguer(hash) { location.hash = hash; },
     signalerErreur(erreur) {
       coquille?.contenu.prepend(el('p', { class: 'alerte', role: 'alert' }, messageErreur(erreur)));
     },
