@@ -65,3 +65,44 @@ export function totauxEvenement(evenement, cadeaux) {
     sections: sections.filter((s) => s.id !== COMMUN || commun),
   };
 }
+
+// « Qui offre à qui » : les cadeaux avec un prix, achetés ou non.
+export function croiser(evenement, cadeaux) {
+  const beneficiaires = [...new Set([...evenement.beneficiaires, ...cadeaux.flatMap((c) => c.beneficiaires)])];
+  const donateurs = [...new Set([...evenement.donateurs, ...cadeaux.flatMap((c) => c.donateurs)])];
+  const lignes = beneficiaires.map((id) => ({ id, parDonateur: {}, sansDonateur: 0, total: 0 }));
+  const ligne = (id) => lignes.find((l) => l.id === id);
+
+  for (const cadeau of cadeaux) {
+    if (!cadeau.prixCentimes) continue;
+    const parts = partsDe(cadeau);
+    if (!parts) {
+      for (const [b, montant] of Object.entries(partager(cadeau.prixCentimes, cadeau.beneficiaires))) {
+        ligne(b).sansDonateur += montant;
+        ligne(b).total += montant;
+      }
+      continue;
+    }
+    for (const [b, montants] of Object.entries(repartir(parts, cadeau.beneficiaires))) {
+      for (const [d, montant] of Object.entries(montants)) {
+        ligne(b).parDonateur[d] = (ligne(b).parDonateur[d] ?? 0) + montant;
+        ligne(b).total += montant;
+      }
+    }
+  }
+
+  const somme = (valeur) => lignes.reduce((total, l) => total + valeur(l), 0);
+  return {
+    lignes,
+    colonnes: donateurs.map((id) => ({ id, total: somme((l) => l.parDonateur[id] ?? 0) })),
+    sansDonateur: somme((l) => l.sansDonateur),
+    total: somme((l) => l.total),
+  };
+}
+
+// Le prochain événement à venir ; à défaut le plus récent ; à défaut un événement sans date.
+export function evenementParDefaut(evenements, aujourdhui) {
+  const parDate = [...evenements].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.nom.localeCompare(b.nom, 'fr'));
+  const dates = parDate.filter((e) => e.date);
+  return dates.find((e) => e.date >= aujourdhui) ?? dates.at(-1) ?? parDate[0] ?? null;
+}

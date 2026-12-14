@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { repartir, totauxEvenement } from '../js/totaux.js';
+import { repartir, totauxEvenement, croiser, evenementParDefaut } from '../js/totaux.js';
 
 const ev = { beneficiaires: ['leo', 'julie'], donateurs: ['nicolas', 'charlotte', 'mamie'] };
 const g = (id, prixCentimes, beneficiaires, donateurs) => ({ id, prixCentimes, beneficiaires, donateurs, parts: null });
@@ -34,4 +34,30 @@ test('un seul bénéficiaire : pas de section commune', () => {
 test('les centimes concordent en ligne et en colonne', () => {
   assert.deepEqual(repartir({ a: 34, b: 33, c: 33 }, ['y', 'x']),
     { x: { a: 17, b: 17, c: 16 }, y: { a: 17, b: 16, c: 17 } });
+});
+
+test('qui offre à qui', () => {
+  const t = croiser(ev, cadeaux);
+  const ligne = (id) => t.lignes.find((l) => l.id === id);
+  assert.deepEqual([ligne('leo').parDonateur, ligne('leo').total], [{ nicolas: 7500, mamie: 5000 }, 12500]);
+  assert.deepEqual([ligne('julie').parDonateur, ligne('julie').total], [{ charlotte: 2000, nicolas: 3000 }, 5000]);
+  assert.deepEqual(t.colonnes, [{ id: 'nicolas', total: 10500 }, { id: 'charlotte', total: 2000 }, { id: 'mamie', total: 5000 }]);
+  assert.deepEqual([t.sansDonateur, t.total], [0, 17500]);
+});
+
+test('qui offre à qui : sans donateur et personnes retirées', () => {
+  const t = croiser(ev, [g('x', 101, ['leo', 'julie'], []), g('y', 500, ['parti'], ['ancien'])]);
+  assert.deepEqual(t.lignes.map((l) => [l.id, l.sansDonateur, l.total]), [['leo', 50, 50], ['julie', 51, 51], ['parti', 0, 500]]);
+  assert.equal(t.colonnes.find((c) => c.id === 'ancien').total, 500);
+  assert.deepEqual([t.sansDonateur, t.total], [101, 601]);
+});
+
+test('événement affiché par défaut', () => {
+  const e = (id, date) => ({ id, nom: id, date });
+  const defaut = (...liste) => evenementParDefaut(liste, '2026-12-14')?.id ?? null;
+  assert.equal(defaut(e('passe', '2026-06-01'), e('noel', '2026-12-25'), e('loin', '2027-03-01')), 'noel');
+  assert.equal(defaut(e('jour', '2026-12-14'), e('noel', '2026-12-25')), 'jour');
+  assert.equal(defaut(e('vieux', '2025-12-25'), e('recent', '2026-06-01'), e('libre', null)), 'recent');
+  assert.equal(defaut(e('b', null), e('a', null)), 'a');
+  assert.equal(defaut(), null);
 });
