@@ -14,7 +14,7 @@ Le menu à gauche donne accès aux pages. Sur un écran étroit, il s'ouvre avec
   Si le cadeau est déjà acheté, indiquez l'« Acheteur » (le prix devient obligatoire) : « Payé par » sera prérempli.
   Laissez « Pour » vide pour un cadeau déjà acheté sans destinataire : il est rangé dans « À offrir »
   et proposé à tous au moment d'ajouter un cadeau.
-  Une idée placée dans un événement est marquée « Retenue ».
+  Une idée placée dans un événement affiche le nom de cet événement.
 - **Événements** : « + Nouvel événement », puis choisissez qui reçoit et qui offre.
   Sur la page de l'événement, « + Ajouter un cadeau » propose les idées en réserve ou un nouveau cadeau.
   La fiche règle le prix, le payeur, les bénéficiaires, les donateurs et leurs parts.

@@ -19,7 +19,7 @@ export function afficher(racine, ctx) {
     const payeur = cadeau ? cadeau.payeurId : idee.payeurId;
     return [
       payeur && el('span', { class: 'discret' }, `Acheteur : ${payeur === COMMUN ? 'compte commun' : prenomDe(ctx, payeur)}`),
-      cadeau && el('span', { class: 'etat achete' }, `Retenue pour ${evenement?.nom ?? 'un événement'}`),
+      cadeau && el('span', { class: 'etat achete' }, evenement?.nom ?? 'Retenue'),
     ].filter(Boolean);
   };
 
