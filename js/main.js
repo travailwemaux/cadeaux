@@ -1,27 +1,18 @@
 import { configuration } from './config.js';
 import { creerDepot } from './data.js';
 import { el, messageErreur } from './dom.js';
+import { creerCoquille } from './coquille.js';
 import * as login from './views/login.js';
-import * as evenements from './views/evenements.js';
-import * as evenementForm from './views/evenement-form.js';
 import * as membres from './views/membres.js';
-import * as tableau from './views/tableau.js';
-import * as recap from './views/recap.js';
-import * as cadeauForm from './views/cadeau-form.js';
 
-const ROUTES = [
-  [/^$/, evenements],
-  [/^membres$/, membres],
-  [/^evenement-form\/(?<id>[^/]+)$/, evenementForm],
-  [/^e\/(?<id>[^/]+)$/, tableau],
-  [/^e\/(?<id>[^/]+)\/recap$/, recap],
-  [/^e\/(?<id>[^/]+)\/cadeau\/(?<cadeau>[^/]+)$/, cadeauForm],
-];
+const ROUTES = { membres };
+const PAGE_PAR_DEFAUT = 'membres';
 
 const racine = document.getElementById('app');
 const abonnes = new Set();
 let arretsDonnees = [];
 let nettoyerVue = null;
+let coquille = null;
 let ctx = null;
 
 function quitterVue() {
@@ -32,19 +23,17 @@ function quitterVue() {
 
 function afficherRoute() {
   if (!ctx) return;
-  quitterVue();
   const chemin = location.hash.replace(/^#\/?/, '');
-  for (const [motif, vue] of ROUTES) {
-    const trouve = motif.exec(chemin);
-    if (trouve) {
-      const conteneur = el('div');
-      racine.replaceChildren(conteneur);
-      nettoyerVue = vue.afficher(conteneur, ctx, trouve.groups ?? {});
-      window.scrollTo(0, 0);
-      return;
-    }
+  if (!Object.hasOwn(ROUTES, chemin)) {
+    location.replace(`#/${PAGE_PAR_DEFAUT}`);
+    return;
   }
-  location.replace('#/');
+  quitterVue();
+  const conteneur = el('div');
+  coquille.contenu.replaceChildren(conteneur);
+  coquille.fermerMenu();
+  nettoyerVue = ROUTES[chemin].afficher(conteneur, ctx);
+  window.scrollTo(0, 0);
 }
 
 function ouvrirSession(depot, session) {
@@ -52,6 +41,7 @@ function ouvrirSession(depot, session) {
   arretsDonnees = [];
   quitterVue();
   abonnes.clear();
+  coquille = null;
   ctx = null;
 
   if (!session) {
@@ -63,22 +53,24 @@ function ouvrirSession(depot, session) {
   if (session.role !== 'admin') {
     const reessayer = () => location.reload();
     if (session.erreur) window.addEventListener('online', reessayer, { once: true });
-    racine.replaceChildren(
-      el('p', { class: 'alerte' }, session.erreur ? messageErreur(session.erreur) : 'Ce compte n’a pas accès.'),
-      el('button', { class: 'large', onclick: reessayer }, 'Réessayer'),
-      el('button', { class: 'large secondaire', onclick: () => depot.deconnecter() }, 'Se déconnecter'));
+    racine.replaceChildren(el('main', { class: 'accueil' },
+      el('div', { class: 'carte' },
+        el('p', { class: 'alerte' }, session.erreur ? messageErreur(session.erreur) : 'Ce compte n’a pas accès.'),
+        el('button', { type: 'button', class: 'large', onclick: reessayer }, 'Réessayer'),
+        el('button', { type: 'button', class: 'large secondaire', onclick: () => depot.deconnecter() }, 'Se déconnecter'))));
     return;
   }
 
+  coquille = creerCoquille({ deconnecter: () => depot.deconnecter() });
+  racine.replaceChildren(coquille.noeud);
   const etat = { membres: null, evenements: null, roles: null };
   ctx = {
     depot,
     session,
     etat,
     surChangement(fn) { abonnes.add(fn); return () => abonnes.delete(fn); },
-    naviguer(hash) { location.hash = hash; },
     signalerErreur(erreur) {
-      racine.prepend(el('p', { class: 'alerte', role: 'alert' }, messageErreur(erreur)));
+      coquille?.contenu.prepend(el('p', { class: 'alerte', role: 'alert' }, messageErreur(erreur)));
     },
   };
   const recevoir = (cle) => (liste) => {
@@ -98,7 +90,7 @@ function ouvrirSession(depot, session) {
 function bloquerDepot(e) {
   const types = e.dataTransfer?.types ?? [];
   if (!types.includes('Files') && !types.includes('text/uri-list')) return;
-  if (types.includes('application/x-cadeau') || e.target.closest?.('input, textarea')) return;
+  if (e.target.closest?.('input:not([type="file"]), textarea')) return;
   e.preventDefault();
   if (e.type === 'dragover') e.dataTransfer.dropEffect = 'none';
 }

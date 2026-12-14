@@ -12,13 +12,6 @@ export function el(tag, attributs = {}, ...enfants) {
   return noeud;
 }
 
-export function entete(titre, { retour, actions } = {}) {
-  return el('header', {},
-    retour !== undefined && el('a', { class: 'bouton secondaire', href: retour, 'aria-label': 'Retour' }, '←'),
-    el('h1', {}, titre),
-    actions);
-}
-
 export function messageErreur(erreur) {
   const code = erreur?.code ?? '';
   if (['auth/invalid-credential', 'auth/invalid-email', 'auth/missing-password', 'auth/user-not-found', 'auth/wrong-password'].includes(code)) {
@@ -53,20 +46,6 @@ export function confirmer(question, libelle = 'Confirmer') {
       el('div', { class: 'ligne' },
         el('button', { type: 'button', class: 'secondaire', onclick: () => fermer(false) }, 'Annuler'),
         el('button', { type: 'button', onclick: () => fermer(true) }, libelle)));
-    document.body.append(dialogue);
-    dialogue.showModal();
-  });
-}
-
-// Boîte à plusieurs réponses ; rend la valeur choisie, ou null.
-export function choisir(question, choix) {
-  return new Promise((resoudre) => {
-    const fermer = (reponse) => { dialogue.close(); dialogue.remove(); resoudre(reponse); };
-    const dialogue = el('dialog', { oncancel: (e) => { e.preventDefault(); fermer(null); } },
-      el('p', {}, question),
-      el('div', { class: 'ligne' },
-        el('button', { type: 'button', class: 'secondaire', onclick: () => fermer(null) }, 'Annuler'),
-        choix.map(([valeur, libelle]) => el('button', { type: 'button', onclick: () => fermer(valeur) }, libelle))));
     document.body.append(dialogue);
     dialogue.showModal();
   });
