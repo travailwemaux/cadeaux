@@ -50,3 +50,13 @@ export function confirmer(question, libelle = 'Confirmer') {
     dialogue.showModal();
   });
 }
+
+// Fenêtre modale avec un titre ; Échap la ferme.
+export function ouvrirFenetre(titre, ...contenu) {
+  const fermer = () => { dialogue.close(); dialogue.remove(); };
+  const dialogue = el('dialog', { 'aria-label': titre, oncancel: (e) => { e.preventDefault(); fermer(); } },
+    el('h2', {}, titre), ...contenu);
+  document.body.append(dialogue);
+  dialogue.showModal();
+  return { dialogue, fermer };
+}

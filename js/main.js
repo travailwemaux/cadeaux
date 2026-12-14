@@ -4,8 +4,13 @@ import { el, messageErreur } from './dom.js';
 import { creerCoquille } from './coquille.js';
 import * as login from './views/login.js';
 import * as membres from './views/membres.js';
+import * as idees from './views/idees.js';
 
-const ROUTES = { membres };
+// [adresse, vue, entrée du menu]
+const ROUTES = [
+  [/^idees$/, idees, 'idees'],
+  [/^membres$/, membres, 'membres'],
+];
 const PAGE_PAR_DEFAUT = 'membres';
 
 const racine = document.getElementById('app');
@@ -18,21 +23,24 @@ let ctx = null;
 function quitterVue() {
   nettoyerVue?.();
   nettoyerVue = null;
-  document.querySelector('dialog')?.remove();
+  document.querySelectorAll('dialog').forEach((d) => d.remove());
 }
 
 function afficherRoute() {
   if (!ctx) return;
   const chemin = location.hash.replace(/^#\/?/, '');
-  if (!Object.hasOwn(ROUTES, chemin)) {
+  const route = ROUTES.find(([motif]) => motif.test(chemin));
+  if (!route) {
     location.replace(`#/${PAGE_PAR_DEFAUT}`);
     return;
   }
+  const [motif, vue, page] = route;
   quitterVue();
   const conteneur = el('div');
   coquille.contenu.replaceChildren(conteneur);
   coquille.fermerMenu();
-  nettoyerVue = ROUTES[chemin].afficher(conteneur, ctx);
+  coquille.activer(page);
+  nettoyerVue = vue.afficher(conteneur, ctx, motif.exec(chemin).groups ?? {});
   window.scrollTo(0, 0);
 }
 
@@ -63,7 +71,7 @@ function ouvrirSession(depot, session) {
 
   coquille = creerCoquille({ deconnecter: () => depot.deconnecter() });
   racine.replaceChildren(coquille.noeud);
-  const etat = { membres: null, evenements: null, roles: null };
+  const etat = { membres: null, evenements: null, roles: null, idees: null, cadeaux: null };
   ctx = {
     depot,
     session,
@@ -81,6 +89,8 @@ function ouvrirSession(depot, session) {
     depot.observerMembres(recevoir('membres'), ctx.signalerErreur),
     depot.observerEvenements(recevoir('evenements'), ctx.signalerErreur),
     depot.observerRoles(recevoir('roles'), ctx.signalerErreur),
+    depot.observerIdees(recevoir('idees'), ctx.signalerErreur),
+    depot.observerCadeaux(recevoir('cadeaux'), ctx.signalerErreur),
   ];
   afficherRoute();
 }

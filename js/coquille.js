@@ -3,9 +3,9 @@ import { el } from './dom.js';
 
 const PAGES = [
   ['Tableau de bord'],
-  ['Événements'],
-  ['Idées cadeaux'],
-  ['Membres', '#/membres'],
+  ['Événements', 'evenements'],
+  ['Idées cadeaux', 'idees'],
+  ['Membres', 'membres'],
 ];
 
 const logo = () => el('p', { class: 'logo' }, 'cadeaux', el('span', {}, '.'));
@@ -14,12 +14,15 @@ export function creerCoquille({ deconnecter }) {
   const bouton = el('button', {
     type: 'button', class: 'burger', 'aria-label': 'Menu', 'aria-expanded': 'false', 'aria-controls': 'menu',
   }, '☰');
+  const liens = new Map();
   const menu = el('nav', { class: 'menu', id: 'menu', 'aria-label': 'Menu principal' },
     logo(),
-    PAGES.map(([libelle, href]) => (href
-      // Une seule page pour l'instant : c'est toujours la page en cours.
-      ? el('a', { class: 'entree', href, 'aria-current': 'page', onclick: () => fermerMenu() }, libelle)
-      : el('span', { class: 'entree inactive' }, libelle, el('small', {}, 'bientôt')))),
+    PAGES.map(([libelle, page]) => {
+      if (!page) return el('span', { class: 'entree inactive' }, libelle, el('small', {}, 'bientôt'));
+      const lien = el('a', { class: 'entree', href: `#/${page}`, onclick: () => fermerMenu() }, libelle);
+      liens.set(page, lien);
+      return lien;
+    }),
     el('button', { type: 'button', class: 'entree bas', onclick: deconnecter }, 'Se déconnecter'));
   const voile = el('div', { class: 'voile', onclick: () => fermerMenu() });
   const contenu = el('main', { class: 'contenu' });
@@ -38,5 +41,11 @@ export function creerCoquille({ deconnecter }) {
       bouton.focus();
     }
   });
-  return { noeud, contenu, fermerMenu };
+  function activer(page) {
+    for (const [nom, lien] of liens) {
+      if (nom === page) lien.setAttribute('aria-current', 'page');
+      else lien.removeAttribute('aria-current');
+    }
+  }
+  return { noeud, contenu, fermerMenu, activer };
 }

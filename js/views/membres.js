@@ -12,9 +12,9 @@ export function afficher(racine, ctx) {
     '+ Ajouter un membre');
 
   const utilise = async (membre) => {
-    const { cadeaux, reglements } = await ctx.depot.lireUtilisations();
+    const { idees, cadeaux, reglements } = await ctx.depot.lireUtilisations();
     return membre.reference
-      || membreUtilise(membre.id, { evenements: ctx.etat.evenements, cadeaux, reglements, roles: ctx.etat.roles });
+      || membreUtilise(membre.id, { idees, evenements: ctx.etat.evenements, cadeaux, reglements, roles: ctx.etat.roles });
   };
 
   const action = (classe, libelle, icone, membre) => el('button', {
