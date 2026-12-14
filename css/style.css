@@ -57,7 +57,7 @@ dialog p { overflow-wrap: anywhere; }
 button.entree { border: 0; background: transparent; color: #55555f; font-weight: 400; }
 .bas { margin-top: auto; }
 .barre, .voile { display: none; }
-.contenu { flex: 1; min-width: 0; max-width: 64rem; padding: 1.75rem 2rem 3rem; }
+.contenu { flex: 1; min-width: 0; padding: 1.75rem 2rem 3rem; }
 .titre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1.25rem; }
 
 @media (max-width: 767.98px) {
@@ -184,8 +184,7 @@ button.choix-idee {
 .choix-idee .nom { flex: 1; min-width: 0; }
 
 /* Dépenses et remboursements */
-.etroit { max-width: 42rem; }
-.etroit h2 { margin: 1.5rem 0 .75rem; }
+.depenses h2 { margin: 1.5rem 0 .75rem; }
 .ligne-argent { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .6rem; padding: .8rem 1rem; }
 .ligne-argent .texte { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .ligne-argent input { flex: 0 1 7rem; min-width: 5rem; margin-left: auto; }
@@ -195,23 +194,19 @@ button.choix-idee {
 /* Tableau de bord */
 .chiffres + h2, .chiffres + h2 + div + h2 { margin: 1.5rem 0 .75rem; }
 .contenu h2 + div > .discret { margin-top: 0; }
-.chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; max-width: 48rem; }
+.chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
 .chiffre { display: flex; flex-direction: column; gap: .2rem; padding: .9rem 1rem; overflow-wrap: anywhere; }
 .chiffre strong { font-size: 1.4rem; }
-.defilant { max-width: 48rem; overflow-x: auto; }
+.defilant { overflow-x: auto; }
 .croise td, .croise tbody th { white-space: nowrap; }
 .croise td { text-align: right; }
 .croise thead th { max-width: 9rem; text-align: right; overflow-wrap: anywhere; }
 .croise tbody th { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; color: var(--texte); font-size: .9rem; text-transform: none; letter-spacing: 0; }
 .croise .total, .croise tbody tr:last-child > * { font-weight: 700; }
-.taches { max-width: 48rem; margin: 0; padding: .9rem 1rem .9rem 2.2rem; line-height: 1.9; overflow-wrap: anywhere; }
+.taches { margin: 0; padding: .9rem 1rem .9rem 2.2rem; line-height: 1.9; overflow-wrap: anywhere; }
 @media (max-width: 767px) { .chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Répartition */
-.defilant.large { max-width: 100%; }
-/* Le tableau de bord et la répartition prennent toute la largeur de la fenêtre. */
-.contenu:has(.repartition), .contenu:has(.tableau-de-bord) { max-width: none; }
-.tableau-de-bord :is(.chiffres, .defilant, .taches) { max-width: none; }
 /* « overflow: hidden » des autres tableaux empêcherait la colonne des prénoms de rester fixe. */
 .repartition { overflow: visible; }
 .repartition th, .repartition td { padding: .6rem; vertical-align: top; }

@@ -11,7 +11,7 @@ const chiffre = (libelle, valeur, detail) => el('div', { class: 'carte chiffre' 
   el('span', { class: 'discret' }, libelle), el('strong', {}, valeur), detail && el('span', { class: 'discret' }, detail));
 
 export function afficher(racine, ctx, { id }) {
-  const page = el('div', { class: 'tableau-de-bord' }, el('p', { class: 'discret' }, 'Chargement… Vérifiez la connexion si rien n’apparaît.'));
+  const page = el('div', {}, el('p', { class: 'discret' }, 'Chargement… Vérifiez la connexion si rien n’apparaît.'));
   racine.append(page);
   // Remboursements de l'événement affiché : réabonné quand il change.
   let suivi = { id: null, arret: () => {}, reglements: null };

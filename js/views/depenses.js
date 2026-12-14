@@ -118,7 +118,7 @@ export function afficher(racine, ctx, { id }) {
     const [total, alerte, ...payeurs] = sectionDepenses(cadeauxCourants());
     page.replaceChildren(
       ...enteteEvenement(ctx, evenement, 'depenses'),
-      el('div', { class: 'etroit' }, total, alerte, sectionRemboursements(), payeurs));
+      el('div', { class: 'depenses' }, total, alerte, sectionRemboursements(), payeurs));
     if (actif) page.querySelector(`input[aria-label="${CSS.escape(actif)}"]`)?.focus();
   };
 
