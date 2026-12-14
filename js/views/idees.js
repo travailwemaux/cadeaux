@@ -22,7 +22,7 @@ export function afficher(racine, ctx) {
       payeur && el('span', { class: 'discret', title: 'Acheteur' },
         el('span', { 'aria-hidden': 'true' }, '🛒 '), el('span', { class: 'cache' }, 'Acheteur : '),
         payeur === COMMUN ? 'compte commun' : prenomDe(ctx, payeur)),
-      cadeau && el('span', { class: 'etat achete' }, evenement?.nom ?? 'Retenue'),
+      cadeau && el('span', { class: 'etat achete evenement' }, evenement?.nom ?? 'Retenue'),
     ].filter(Boolean);
   };
 

@@ -141,6 +141,8 @@ button.carte-cadeau {
 .etat { padding: 1px .6rem; border-radius: 99px; font-size: .78rem; font-weight: 600; overflow-wrap: anywhere; }
 .achete { background: #d9efe3; color: #1f6b4a; }
 .a-acheter { background: #fff4d6; color: #8a5a00; }
+/* Sur une idée prise : le nom de l’événement occupe sa propre ligne. */
+.pied .etat.evenement { flex-basis: 100%; text-align: center; }
 
 /* Événements */
 fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; }
