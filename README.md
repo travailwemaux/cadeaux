@@ -1,31 +1,16 @@
 # Cadeaux
 
-Application web, pensée pour ordinateur, pour préparer les cadeaux des enfants par événement : qui offre quoi à qui,
-qui a payé (un parent ou le compte commun) et qui doit rembourser qui.
+Application web pour préparer les cadeaux de la famille, sur ordinateur comme sur téléphone.
 Les deux parents se connectent chacun avec leur compte et voient tout.
 
 ## Utilisation
 
-1. **Membres** : ajoutez les enfants et les adultes (les deux parents compris).
-2. **Événement** : un nom, les enfants concernés et les participants.
-3. **Tableau** : créez des cadeaux, puis glissez-les dans la case d'un enfant et d'un participant.
-   La ligne « Commun » sert aux cadeaux offerts à plusieurs enfants.
-   Glisser une carte vers une autre colonne permet de la déplacer ou de la partager.
-   Un clic ouvre la fiche : prix, payeur, parts, image.
-4. **Récapitulatif** : qui doit combien, remboursements (partiels possibles), dépenses et totaux.
+Le menu à gauche donne accès aux pages. Sur un écran étroit, il s'ouvre avec ☰.
 
-Le prix n'est obligatoire qu'une fois le cadeau acheté (« Payé par »).
-Quand le compte commun paie, les parts des parents sont considérées comme payées.
-
-## Passer à la version « ordinateur »
-
-Une seule fois, si l'application était déjà en ligne. Les données de l'ancienne version ne sont pas reprises.
-
-1. **Firestore → Règles** : remplacez tout par le contenu de [`firestore.rules`](firestore.rules), puis **Publier**.
-2. Mettez en ligne la nouvelle version, puis attendez une dizaine de minutes (cache de GitHub Pages).
-3. **Firestore → Données** : supprimez les collections `membres`, `evenements`, `cadeaux` et `reglements`.
-   **Ne supprimez pas `roles`.** D'anciens remboursements laissés en place fausseraient les dettes.
-4. Dans l'application, recréez les membres, avec pour les parents les mêmes prénoms que leur `membreId` dans `roles`.
+- **Membres** : « + Ajouter un membre », un prénom et, si vous voulez, une photo choisie sur l'appareil.
+  Elle est recadrée en carré et réduite automatiquement.
+  Ajoutez les deux parents avec les mêmes prénoms que leur `membreId` dans `roles` (voir plus bas).
+- **Tableau de bord**, **Événements**, **Idées cadeaux** : à venir.
 
 ## Mise en route
 
@@ -50,7 +35,7 @@ Dans **Firestore**, créez la collection `roles`. Pour chaque compte, ajoutez un
 
 Exemple : pour « Éloïse », `membreId` vaut `eloise`. Les espaces deviennent des tirets.
 
-> Si un `membreId` ne correspond à aucun membre, l'application refuse d'enregistrer des cadeaux : les comptes entre parents seraient faux.
+> Si un `membreId` ne correspond à aucun membre, la page **Membres** le signale.
 
 ### 3. Règles d'accès
 
@@ -69,8 +54,8 @@ Ces valeurs ne sont pas secrètes : la protection vient des règles.
 
 ### 6. Première utilisation
 
-Ouvrez l'adresse de la page sur l'ordinateur et connectez-vous.
-Ajoutez d'abord les **membres** (les parents avec les mêmes prénoms que dans les rôles), puis un événement et les cadeaux.
+Ouvrez l'adresse de la page et connectez-vous.
+Ajoutez d'abord les deux parents, avec les mêmes prénoms que dans les rôles, puis les autres membres.
 
 ## Développement
 
@@ -78,7 +63,7 @@ Il faut Node, Python et Java 21 (pour les émulateurs Firebase). Sur `localhost`
 
 ```
 npm install
-npm test                # calculs, tableau et dettes
+npm test                # calculs
 npm run test:firebase   # droits d'accès et base de données
 npm run emulateurs      # puis, dans deux autres terminaux :
 npm run seed            # données d'essai

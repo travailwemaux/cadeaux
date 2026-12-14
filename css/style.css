@@ -79,3 +79,36 @@ button.entree { border: 0; background: transparent; color: #55555f; font-weight:
 dialog { width: min(92vw, 24rem); border: 0; border-radius: 18px; padding: 1.5rem; box-shadow: 0 12px 40px rgb(30 20 60 / .25); }
 dialog::backdrop { background: rgb(27 27 31 / .45); }
 .ligne { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; margin-top: 1.25rem; }
+
+/* Membres */
+.titre + .alerte { margin: 0 0 1rem; }
+.erreur:not(:empty) + div { margin-top: 1rem; }
+table { width: 100%; border-collapse: collapse; overflow: hidden; }
+th, td { padding: .7rem 1.1rem; border-bottom: 1px solid var(--bord); text-align: left; }
+th { color: var(--discret); font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+tbody tr:last-child td { border-bottom: 0; }
+.colonne-photo { width: 5.5rem; }
+.prenom { overflow-wrap: anywhere; }
+.actions { width: 1%; white-space: nowrap; text-align: right; }
+.cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button.lien { min-width: 44px; padding: 0 .5rem; border: 0; background: transparent; color: var(--violet); }
+button.danger { color: var(--danger); }
+.icone { display: none; }
+.rond {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 46px; height: 46px;
+  border-radius: 50%; object-fit: cover; font-size: 1.15rem; font-weight: 700; vertical-align: middle;
+}
+.rond.grand { width: 84px; height: 84px; font-size: 2rem; }
+.t0 { background: #ffe4cc; color: #a4560f; }
+.t1 { background: #d9efe3; color: #1f6b4a; }
+.t2 { background: #dfe8fb; color: #2c4f9e; }
+.t3 { background: #f6dde8; color: #9c2f62; }
+.choix-photo { display: flex; align-items: center; gap: 1rem; margin-top: 1.25rem; }
+.choix-photo > div:not(.apercu) { display: flex; flex-direction: column; align-items: flex-start; }
+
+@media (max-width: 767.98px) {
+  th, td { padding: .6rem .5rem; }
+  .colonne-photo { width: 4rem; }
+  .actions .texte { display: none; }
+  .icone { display: inline; font-size: 1.15rem; }
+}
