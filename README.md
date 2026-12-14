@@ -10,7 +10,22 @@ Le menu à gauche donne accès aux pages. Sur un écran étroit, il s'ouvre avec
 - **Membres** : « + Ajouter un membre », un prénom et, si vous voulez, une photo choisie sur l'appareil.
   Elle est recadrée en carré et réduite automatiquement.
   Ajoutez les deux parents avec les mêmes prénoms que leur `membreId` dans `roles` (voir plus bas).
-- **Tableau de bord**, **Événements**, **Idées cadeaux** : à venir.
+- **Idées cadeaux** : notez à tout moment une idée pour un membre, avec son prix et une image si vous voulez.
+  Une idée placée dans un événement est marquée « Retenue ».
+- **Événements** : « + Nouvel événement », puis choisissez qui reçoit et qui offre.
+  Sur la page de l'événement, « + Ajouter un cadeau » propose les idées en réserve ou un nouveau cadeau.
+  La fiche règle le prix, le payeur, les bénéficiaires, les donateurs et leurs parts.
+- **Dépenses et remboursements**, **Tableau de bord** : à venir.
+
+Le prix n'est obligatoire qu'une fois le cadeau acheté (« Payé par »). On ne s'offre pas un cadeau à soi-même.
+
+## Mettre à jour une application déjà en ligne
+
+1. **Firestore → Règles** : remplacez tout par le contenu de [`firestore.rules`](firestore.rules), puis **Publier**
+   (la réserve d'idées a ses propres droits).
+2. Mettez en ligne la nouvelle version, puis attendez une dizaine de minutes (cache de GitHub Pages).
+3. **Firestore → Données** : si les collections `evenements`, `cadeaux` ou `reglements` contiennent des données
+   de l'ancienne version, supprimez-les. **Ne supprimez pas `roles`.**
 
 ## Mise en route
 

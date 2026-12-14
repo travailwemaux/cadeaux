@@ -11,6 +11,8 @@ import { ouvrirFenetreCadeau } from './cadeau-fenetre.js';
 
 const sansPrix = ({ sansPrix: n }) => (n ? ` + ${n} sans prix` : '');
 const montant = (compte) => `${formatEuros(compte.total)}${sansPrix(compte)}`;
+const compter = ({ nombre, communs }) => `${nombre} cadeau${nombre > 1 ? 'x' : ''}`
+  + (communs ? ` + ${communs} commun${communs > 1 ? 's' : ''}` : '');
 
 export function afficher(racine, ctx, { id }) {
   const page = el('div', {}, el('p', { class: 'discret' }, 'Chargement… Vérifiez la connexion si rien n’apparaît.'));
@@ -52,7 +54,7 @@ export function afficher(racine, ctx, { id }) {
         el('h2', { class: 'personne' },
           !commun && rond(membre(qui), 'petit'),
           commun ? 'Commun' : prenomDe(ctx, qui),
-          compte && el('small', {}, `${compte.nombre} cadeau${compte.nombre > 1 ? 'x' : ''} · ${montant(compte)}`)),
+          compte && el('small', {}, `${compter(compte)} · ${montant(compte)}`)),
         el('div', { class: 'grille' },
           ids.map((c) => carteCadeau(evenement, parId.get(c), commun)),
           el('button', {

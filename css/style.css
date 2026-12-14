@@ -120,7 +120,7 @@ button.danger { color: var(--danger); }
 .filtre { max-width: 18rem; margin-bottom: .5rem; }
 .apercu-image img { display: block; max-width: 100%; max-height: 10rem; margin-top: .75rem; border-radius: 12px; }
 .personne { display: flex; align-items: center; gap: .6rem; margin: 1.5rem 0 .75rem; overflow-wrap: anywhere; }
-.personne small { color: var(--discret); font-size: .85rem; font-weight: 400; white-space: nowrap; }
+.personne small { color: var(--discret); font-size: .85rem; font-weight: 400; }
 .rond.petit { width: 30px; height: 30px; font-size: .8rem; }
 .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: 1rem; }
 button.carte-cadeau {
@@ -171,3 +171,17 @@ button.ajout {
   min-height: 12rem; padding: 1rem; border: 2px dashed #cfcde9; border-radius: 16px; background: transparent;
   color: var(--violet); overflow-wrap: anywhere; min-width: 0;
 }
+
+/* Ajout et fiche d'un cadeau */
+.part { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.part .coche { flex: 1; min-width: 0; }
+.part input[type="text"] { flex: none; width: 7rem; }
+.coche input:disabled { opacity: .35; }
+.choix-idees { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+button.choix-idee {
+  justify-content: flex-start; gap: .75rem; min-width: 0; padding: .5rem; border-color: var(--bord); border-radius: 12px;
+  background: var(--carte); color: var(--texte); font-weight: 400; text-align: left;
+}
+.choix-idee img, .choix-idee .sans-image { flex: none; width: 44px; height: 44px; object-fit: contain; }
+.choix-idee .sans-image { display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+.choix-idee .nom { flex: 1; min-width: 0; }

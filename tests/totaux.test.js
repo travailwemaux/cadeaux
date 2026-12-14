@@ -10,8 +10,8 @@ const cadeaux = [g('lego', 4500, ['leo'], ['nicolas']), g('echarpe', 2000, ['jul
 test('totaux et sections', () => {
   const t = totauxEvenement(ev, cadeaux);
   assert.deepEqual([t.total, t.sansPrix], [17500, 1]);
-  assert.deepEqual(t.parBeneficiaire.leo, { total: 12500, sansPrix: 1, nombre: 3 });
-  assert.deepEqual(t.parBeneficiaire.julie, { total: 5000, sansPrix: 0, nombre: 1 });
+  assert.deepEqual(t.parBeneficiaire.leo, { total: 12500, sansPrix: 1, nombre: 3, communs: 1 });
+  assert.deepEqual(t.parBeneficiaire.julie, { total: 5000, sansPrix: 0, nombre: 1, communs: 1 });
   assert.deepEqual([t.parDonateur.nicolas.total, t.parDonateur.charlotte.total, t.parDonateur.mamie.total], [10500, 2000, 5000]);
   assert.deepEqual(t.sansDonateur, { total: 0, sansPrix: 1 });
   assert.deepEqual(t.sections, [{ id: 'leo', cadeaux: ['lego', 'velo', 'livre'] },

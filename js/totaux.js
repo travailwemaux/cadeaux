@@ -28,7 +28,7 @@ export function totauxEvenement(evenement, cadeaux) {
   // Une personne citée par un cadeau mais retirée de l'événement garde ses totaux : rien ne disparaît.
   const beneficiaires = [...new Set([...evenement.beneficiaires, ...cadeaux.flatMap((c) => c.beneficiaires)])];
   const donateurs = [...new Set([...evenement.donateurs, ...cadeaux.flatMap((c) => c.donateurs)])];
-  const parBeneficiaire = Object.fromEntries(beneficiaires.map((id) => [id, { ...compteur(), nombre: 0 }]));
+  const parBeneficiaire = Object.fromEntries(beneficiaires.map((id) => [id, { ...compteur(), nombre: 0, communs: 0 }]));
   const parDonateur = Object.fromEntries(donateurs.map((id) => [id, compteur()]));
   const sansDonateur = compteur();
   const general = compteur();
@@ -41,6 +41,7 @@ export function totauxEvenement(evenement, cadeaux) {
     const seul = pour.length === 1 ? pour[0] : null;
     section(seul ?? COMMUN).cadeaux.push(cadeau.id);
     if (seul) parBeneficiaire[seul].nombre += 1;
+    else pour.forEach((b) => { parBeneficiaire[b].communs += 1; });
 
     ajouter(general, prix);
     const parts = partsDe(cadeau);
