@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/domain.test.js tests/tableau.test.js tests/dettes.test.js",
+    "test": "node --test tests/domain.test.js tests/photo.test.js tests/tableau.test.js tests/dettes.test.js",
     "test:firebase": "firebase emulators:exec --project demo-cadeaux --only auth,firestore \"node --test --test-concurrency=1 tests/rules.test.js tests/data.test.js\"",
     "emulateurs": "firebase emulators:start --project demo-cadeaux",
     "seed": "node tools/seed.mjs",

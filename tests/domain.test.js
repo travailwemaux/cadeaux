@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   parsePrix, formatEuros, partager, membreIdDepuisPrenom, prenomPris, validerCadeau, membreUtilise,
   retraitsImpossibles, problemeRoles, parentsDe, validerEvenement, partsDe, normaliserParts, changeDepuis,
+  erreurMembre, initiale, teinte,
 } from '../js/domain.js';
 
 test('lit les prix saisis', () => {
@@ -113,4 +114,22 @@ test('fiche ouverte : repère un cadeau supprimé ou modifié ailleurs', () => {
   assert.equal(changeDepuis(ouvert, { ...ouvert, parts: { mamie: 4000, nicolas: 500 } }), 'modifie');
   const parts = { ...ouvert, parts: { mamie: 4000, nicolas: 500 } };
   assert.equal(changeDepuis(parts, { ...parts, parts: { nicolas: 500, mamie: 4000 } }), null);
+});
+
+test('membre : prénom obligatoire, unique, et toujours présent si on le modifie', () => {
+  const membres = [{ id: 'noe', prenom: 'Noé' }];
+  const err = (o) => erreurMembre({ prenom: 'Zoé', id: 'zoe', existant: false, ...o }, membres);
+  assert.equal(err({}), null);
+  assert.match(err({ prenom: '' }), /prénom/i);
+  assert.match(err({ prenom: 'NOE' }), /existe déjà/);
+  assert.equal(err({ prenom: 'Noé', id: 'noe', existant: true }), null);
+  assert.equal(err({ prenom: 'Noé', id: 'noe' }), null); // nouvel essai après une écriture restée en attente
+  assert.match(err({ id: 'parti', existant: true }), /supprimé/);
+});
+
+test('rond sans photo : initiale et couleur stable', () => {
+  assert.equal(initiale(' éloïse'), 'É');
+  assert.equal(initiale(''), '?');
+  assert.equal(teinte('leo'), teinte('leo'));
+  assert.ok([0, 1, 2, 3].includes(teinte('mamie')));
 });

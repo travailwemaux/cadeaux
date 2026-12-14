@@ -5,7 +5,7 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore, connectFirestoreEmulator, terminate, collection, doc, getDoc,
-  getDocsFromServer, setDoc, deleteDoc, writeBatch, query, where, onSnapshot,
+  getDocsFromServer, setDoc, deleteDoc, deleteField, writeBatch, query, where, onSnapshot,
 } from 'firebase/firestore';
 import { COMMUN } from './domain.js';
 
@@ -96,9 +96,12 @@ export function creerDepot({
     nouvelId: (nomCollection) => doc(collection(db, nomCollection)).id,
 
     // « merge » : corriger un prénom ne doit pas effacer la marque « reference ».
-    async enregistrerMembre(id, { prenom, type }) {
+    // « photo » absente : inchangée ; null : retirée.
+    async enregistrerMembre(id, { prenom, photo }) {
       exigerReseau();
-      await borner(setDoc(doc(db, 'membres', id), { prenom, type }, { merge: true }));
+      const donnees = { prenom };
+      if (photo !== undefined) donnees.photo = photo ?? deleteField();
+      await borner(setDoc(doc(db, 'membres', id), donnees, { merge: true }));
     },
     enregistrerEvenement: (id, { nom: titre, date, enfants, participants }) =>
       enregistrer('evenements', id, { nom: titre, date, enfants, participants }),

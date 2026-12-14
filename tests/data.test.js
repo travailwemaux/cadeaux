@@ -101,12 +101,12 @@ test('un mauvais mot de passe est rejeté', async () => {
 });
 
 test('membres et événements se partagent ; corriger un prénom garde la marque « utilisé »', async () => {
-  for (const [id, prenom, type] of [['leo', 'Léo', 'enfant'], ['sacha', 'Sacha', 'adulte'], ['rosa', 'Rosa', 'adulte']]) {
-    await admin.enregistrerMembre(id, { prenom, type });
+  for (const [id, prenom] of [['leo', 'Léo'], ['sacha', 'Sacha'], ['rosa', 'Rosa']]) {
+    await admin.enregistrerMembre(id, { prenom });
   }
   await admin.enregistrerEvenement('noel', { nom: 'Noël', date: null, enfants: ['leo'], participants: ['rosa', 'sacha'] });
   await lecteur.enregistrerCadeau('marque', cadeau(), ['leo', 'rosa', 'commun']);
-  await lecteur.enregistrerMembre('rosa', { prenom: 'Rosy', type: 'adulte' });
+  await lecteur.enregistrerMembre('rosa', { prenom: 'Rosy' });
   const membres = await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => l.some((m) => m.prenom === 'Rosy'));
   assert.equal(membres.find((m) => m.id === 'rosa').reference, true);
   assert.equal(membres.find((m) => m.id === 'leo').reference, true);
@@ -177,6 +177,19 @@ test('supprimer un membre, un cadeau et un règlement', async () => {
   await admin.supprimerMembre('leo');
   assert.deepEqual(await admin.lireUtilisations(), { cadeaux: [], reglements: [] });
   await attendre((cb, ko) => admin.observerMembres(cb, ko), (l) => !l.some((m) => m.id === 'leo'));
+});
+
+test('photo : ajoutée, conservée, puis retirée', async () => {
+  const photo = 'data:image/jpeg;base64,AAAA';
+  const lu = (condition) => attendre((cb, ko) => lecteur.observerMembres(cb, ko),
+    (l) => condition(l.find((m) => m.id === 'pia') ?? {}));
+  await admin.enregistrerMembre('pia', { prenom: 'Pia', photo });
+  await lu((m) => m.photo === photo);
+  await admin.enregistrerMembre('pia', { prenom: 'Pio' });
+  await lu((m) => m.prenom === 'Pio' && m.photo === photo);
+  await admin.enregistrerMembre('pia', { prenom: 'Pio', photo: null });
+  await lu((m) => m.prenom === 'Pio' && !('photo' in m));
+  await admin.supprimerMembre('pia');
 });
 
 test('serveur injoignable : ni écriture silencieuse, ni liste prétendue vide', async () => {

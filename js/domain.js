@@ -41,6 +41,18 @@ export function prenomPris(prenom, membres, saufId) {
   return membres.some((m) => m.id !== saufId && sansAccents(m.prenom) === sansAccents(prenom));
 }
 
+export function erreurMembre({ prenom, id, existant }, membres) {
+  if (existant && !membres.some((m) => m.id === id)) return 'Ce membre vient d’être supprimé.';
+  if (!prenom) return 'Indiquez un prénom.';
+  if (prenomPris(prenom, membres, id)) return 'Ce prénom existe déjà.';
+  return null;
+}
+
+// Rond affiché à la place d'une photo.
+export const initiale = (prenom) => [...prenom.trim()][0]?.toLocaleUpperCase('fr') ?? '?';
+
+export const teinte = (id) => [...id].reduce((somme, c) => somme + c.codePointAt(0), 0) % 4;
+
 export function validerEvenement({ nom, enfants, participants }, membres) {
   const type = new Map(membres.map((m) => [m.id, m.type]));
   const erreurs = [];
