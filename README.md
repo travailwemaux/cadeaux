@@ -1,7 +1,31 @@
 # Cadeaux
 
-Petite application web mobile pour suivre les cadeaux par événement : qui les a achetés et qui rembourse qui.
-Deux comptes (les parents) saisissent tous les deux ; aucun ne voit les cadeaux qui lui sont destinés.
+Application web, pensée pour ordinateur, pour préparer les cadeaux des enfants par événement : qui offre quoi à qui,
+qui a payé (un parent ou le compte commun) et qui doit rembourser qui.
+Les deux parents se connectent chacun avec leur compte et voient tout.
+
+## Utilisation
+
+1. **Membres** : ajoutez les enfants et les adultes (les deux parents compris).
+2. **Événement** : un nom, les enfants concernés et les participants.
+3. **Tableau** : créez des cadeaux, puis glissez-les dans la case d'un enfant et d'un participant.
+   La ligne « Commun » sert aux cadeaux offerts à plusieurs enfants.
+   Glisser une carte vers une autre colonne permet de la déplacer ou de la partager.
+   Un clic ouvre la fiche : prix, payeur, parts, image.
+4. **Récapitulatif** : qui doit combien, remboursements (partiels possibles), dépenses et totaux.
+
+Le prix n'est obligatoire qu'une fois le cadeau acheté (« Payé par »).
+Quand le compte commun paie, les parts des parents sont considérées comme payées.
+
+## Passer à la version « ordinateur »
+
+Une seule fois, si l'application était déjà en ligne. Les données de l'ancienne version ne sont pas reprises.
+
+1. Mettez en ligne la nouvelle version, puis attendez une dizaine de minutes (cache de GitHub Pages).
+2. **Firestore → Règles** : remplacez tout par le contenu de [`firestore.rules`](firestore.rules), puis **Publier**.
+3. **Firestore → Données** : supprimez les collections `membres`, `evenements`, `cadeaux` et `reglements`.
+   **Ne supprimez pas `roles`.**
+4. Dans l'application, recréez les membres, avec pour les parents les mêmes prénoms que leur `membreId` dans `roles`.
 
 ## Mise en route
 
@@ -26,8 +50,7 @@ Dans **Firestore**, créez la collection `roles`. Pour chaque compte, ajoutez un
 
 Exemple : pour « Éloïse », `membreId` vaut `eloise`. Les espaces deviennent des tirets.
 
-> Si un `membreId` ne correspond à aucun membre, l'application refuse d'enregistrer des cadeaux : c'est ce qui protège la surprise.
-> Après l'ajout ou la correction d'un rôle, chacun doit ouvrir l'application une fois : elle met alors à jour les cadeaux déjà saisis.
+> Si un `membreId` ne correspond à aucun membre, l'application refuse d'enregistrer des cadeaux : les comptes entre parents seraient faux.
 
 ### 3. Règles d'accès
 
@@ -44,10 +67,10 @@ Ces valeurs ne sont pas secrètes : la protection vient des règles.
 2. **Settings → Pages** → *Deploy from a branch* → `main`, dossier `/ (root)`.
 3. Dans Firebase, **Authentication → Settings → Authorized domains**, ajoutez `<votre-compte>.github.io`.
 
-### 6. Sur le téléphone
+### 6. Première utilisation
 
-Ouvrez l'adresse de la page, connectez-vous, puis *Ajouter à l'écran d'accueil* depuis le menu du navigateur.
-Ajoutez d'abord les **membres** (avec les mêmes prénoms que dans les rôles), puis un événement et les cadeaux.
+Ouvrez l'adresse de la page sur l'ordinateur et connectez-vous.
+Ajoutez d'abord les **membres** (les parents avec les mêmes prénoms que dans les rôles), puis un événement et les cadeaux.
 
 ## Développement
 
@@ -55,7 +78,7 @@ Il faut Node, Python et Java 21 (pour les émulateurs Firebase). Sur `localhost`
 
 ```
 npm install
-npm test                # calculs et règles de saisie
+npm test                # calculs, tableau et dettes
 npm run test:firebase   # droits d'accès et base de données
 npm run emulateurs      # puis, dans deux autres terminaux :
 npm run seed            # données d'essai
