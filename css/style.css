@@ -210,6 +210,8 @@ button.choix-idee {
 /* Répartition */
 .defilant.large { max-width: 100%; }
 /* « overflow: hidden » des autres tableaux empêcherait la colonne des prénoms de rester fixe. */
+/* La page de répartition prend toute la largeur de la fenêtre. */
+.contenu:has(.repartition) { max-width: none; }
 .repartition { overflow: visible; }
 .repartition th, .repartition td { padding: .6rem; vertical-align: top; }
 .repartition td { min-width: 9.5rem; }
