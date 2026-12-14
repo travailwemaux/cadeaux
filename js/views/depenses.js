@@ -27,7 +27,8 @@ export function afficher(racine, ctx, { id }) {
     const { deId, aId, montantCentimes } = dette;
     // Créé à l'affichage : un double appui réécrit le même remboursement.
     const idReglement = ctx.depot.nouvelId('reglements');
-    const cle = JSON.stringify([deId, aId, montantCentimes]);
+    // La saisie suit les deux personnes : elle reste si la somme due change.
+    const cle = JSON.stringify([deId, aId]);
     const champ = el('input', {
       type: 'text', inputmode: 'decimal', 'aria-label': `Montant remboursé par ${debiteur(deId, prenom)} ${aQui(aId, prenom)}`,
       value: saisies.get(cle) ?? formatEuros(montantCentimes),
@@ -46,8 +47,14 @@ export function afficher(racine, ctx, { id }) {
       const question = `${debiteur(deId, prenom)} a remboursé ${formatEuros(montant)} ${aQui(aId, prenom)} ?`;
       if (!await confirmer(question, 'Oui, remboursé')) return;
       controler(); // L'autre parent a pu l'enregistrer pendant la confirmation.
-      await ctx.depot.enregistrerReglement(idReglement, { evenementId: id, deId, aId, montantCentimes: montant });
+      // Effacée avant d'écrire : l'écran se redessine dès l'écriture, avec le reste dû.
       saisies.delete(cle);
+      try {
+        await ctx.depot.enregistrerReglement(idReglement, { evenementId: id, deId, aId, montantCentimes: montant });
+      } catch (e) {
+        saisies.set(cle, champ.value);
+        throw e;
+      }
     }));
     return el('div', { class: 'carte ligne-argent' },
       el('span', { class: 'texte' }, phraseDette(dette, prenom)), champ, bouton);
