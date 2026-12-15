@@ -1,12 +1,9 @@
 // Onglet « Dépenses et remboursements » d'un événement.
 import { el, zoneErreur, executer, confirmer } from '../dom.js';
 import { COMMUN, formatEuros, parentsDe } from '../domain.js';
-import {
-  dettes, detailDette, casesDeReglement, etatRemboursement, partsARembourser, depenses, validerReglement, debiteur, aQui, phraseDette,
-} from '../dettes.js';
+import { blocsRemboursement, depenses, phraseDette } from '../dettes.js';
 import { suivre, pret, prenomDe } from './commun.js';
 import { enteteEvenement, evenementAbsent } from './entete-evenement.js';
-import { ouvrirFenetreRemboursement } from './remboursement-fenetre.js';
 
 const ligne = (titre, valeur, detail) => el('div', { class: 'carte ligne-argent' },
   el('span', { class: 'texte' }, el('strong', {}, titre), detail && el('div', { class: 'discret' }, detail)),
@@ -22,61 +19,39 @@ export function afficher(racine, ctx, { id }) {
 
   const evenementCourant = () => ctx.etat.evenements.find((e) => e.id === id);
   const cadeauxCourants = () => ctx.etat.cadeaux.filter((c) => c.evenementId === id);
-  const dettesActuelles = () => dettes(cadeauxCourants(), reglements, parentsDe(ctx.etat.roles));
+  const parents = () => parentsDe(ctx.etat.roles);
 
-  const signe = (montant) => `${montant < 0 ? '−' : '+'} ${formatEuros(Math.abs(montant))}`;
+  // Cocher une ligne : la part de ce participant est remboursée ; la décocher la remet à rembourser.
+  const cocher = (ligne, coche) => executer(coche, erreur, async () => {
+    const voulu = coche.checked;
+    try {
+      // « update » refuserait un cadeau supprimé entre-temps ; on le dit plutôt que d'échouer sans explication.
+      if (!cadeauxCourants().some((c) => c.id === ligne.cadeauId)) throw new Error('Ce cadeau vient d’être supprimé.');
+      await ctx.depot.marquerRembourses([{ cadeauId: ligne.cadeauId, membreId: ligne.deId, rembourse: voulu }]);
+    } catch (e) {
+      coche.checked = !voulu;
+      throw e;
+    }
+  });
 
-  // Les cadeaux qui font la somme ; en négatif, ceux que l'autre doit de son côté.
-  const detail = (dette) => {
-    const cadeaux = new Map(cadeauxCourants().map((c) => [c.id, c]));
-    const { lignes, ajustementCentimes } = detailDette(dette, cadeauxCourants(), reglements, parentsDe(ctx.etat.roles));
-    // Le libellé d'un cadeau ouvre sa fiche de remboursement.
-    const item = (libelle, montant, cadeauId) => el('li', {},
-      cadeauId
-        ? el('button', { type: 'button', class: 'lien texte-lien', onclick: () => ouvrirFenetreRemboursement(ctx, cadeauId) }, libelle)
-        : el('span', {}, libelle),
-      el('span', { class: 'montant' }, montant < 0 ? signe(montant) : formatEuros(montant)));
-    return el('ul', { class: 'detail-dette discret' },
-      ...lignes.map(({ cadeauId, montantCentimes }) => {
-        const c = cadeaux.get(cadeauId);
-        const pour = c?.beneficiaires.map(prenom).join(', ');
-        const libelle = c ? `${c.libelle}${pour ? ` (pour ${pour})` : ''}` : 'Cadeau retiré';
-        return item(montantCentimes < 0 ? `Déduit : ${libelle}` : libelle, montantCentimes, c && cadeauId);
-      }),
-      ajustementCentimes !== 0 && item('Remboursements précédents', ajustementCentimes));
+  // En négatif : la part que l'autre doit de son côté, déduite.
+  const ligneCadeau = (bloc, l, cadeaux) => {
+    const c = cadeaux.get(l.cadeauId);
+    const pour = c.beneficiaires.map(prenom).join(', ');
+    const deduit = l.deId !== bloc.deId;
+    const libelle = `${deduit ? 'Déduit : ' : ''}${c.libelle}${pour ? ` (pour ${pour})` : ''}`;
+    const coche = el('input', { type: 'checkbox', checked: l.rembourse });
+    coche.addEventListener('change', () => cocher(l, coche));
+    return el('li', { class: l.rembourse ? 'fait' : null },
+      el('label', { class: 'coche' }, coche, el('span', {}, libelle)),
+      el('span', { class: 'montant' }, deduit ? `− ${formatEuros(l.montantCentimes)}` : formatEuros(l.montantCentimes)));
   };
 
-  const ligneDette = (dette) => {
-    const { deId, aId, montantCentimes } = dette;
-    // Créé à l'affichage : un double appui réécrit le même remboursement.
-    const idReglement = ctx.depot.nouvelId('reglements');
-    const bouton = el('button', {
-      type: 'button', 'aria-label': `Remboursé : ${phraseDette(dette, prenom)}`,
-    }, 'Remboursé');
-    bouton.addEventListener('click', () => executer(bouton, erreur, async () => {
-      const controler = () => {
-        if (!evenementCourant()) throw new Error('Cet événement vient d’être supprimé.');
-        const du = dettesActuelles().find((d) => d.deId === deId && d.aId === aId)?.montantCentimes ?? 0;
-        const erreurs = validerReglement(montantCentimes, du);
-        if (erreurs.length) throw new Error(erreurs.join(' '));
-      };
-      controler();
-      const question = `${debiteur(deId, prenom)} a remboursé ${formatEuros(montantCentimes)} ${aQui(aId, prenom)} ?`;
-      if (!await confirmer(question, 'Oui, remboursé')) return;
-      controler(); // L'autre parent a pu l'enregistrer pendant la confirmation.
-      const parents = parentsDe(ctx.etat.roles);
-      // Cases cochées sur les cadeaux quand la dette s'y prête ; sinon, un remboursement enregistré.
-      const cases = casesDeReglement(dette, cadeauxCourants(), reglements, parents);
-      if (cases) {
-        await ctx.depot.marquerRembourses(cases.map((c) => ({ ...c, rembourse: true })));
-        return;
-      }
-      const { lignes } = detailDette(dette, cadeauxCourants(), reglements, parents);
-      await ctx.depot.enregistrerReglement(idReglement, { evenementId: id, deId, aId, montantCentimes, lignes });
-    }));
-    return el('div', { class: 'carte ligne-argent' },
-      el('span', { class: 'texte' }, el('strong', {}, phraseDette(dette, prenom)), detail(dette)), bouton);
-  };
+  const blocRemboursement = (bloc, cadeaux) => el('div', { class: `carte ligne-argent${bloc.solde ? ' solde' : ''}` },
+    el('span', { class: 'texte' },
+      el('strong', {}, phraseDette(bloc, prenom)),
+      el('ul', { class: 'detail-dette' }, ...bloc.lignes.map((l) => ligneCadeau(bloc, l, cadeaux)))),
+    bloc.solde && el('span', { class: 'etat achete' }, '✓ Remboursé'));
 
   const ligneRembourse = (r) => {
     const annuler = el('button', { type: 'button', class: 'secondaire' }, 'Annuler');
@@ -90,29 +65,18 @@ export function afficher(racine, ctx, { id }) {
       annuler);
   };
 
-  const ligneCadeauRembourse = (c) => {
-    const total = partsARembourser(c, parentsDe(ctx.etat.roles)).reduce((somme, p) => somme + p.montantCentimes, 0);
-    return el('div', { class: 'carte ligne-argent' },
-      el('span', { class: 'texte' },
-        el('button', { type: 'button', class: 'lien texte-lien', onclick: () => ouvrirFenetreRemboursement(ctx, c.id) }, c.libelle),
-        el('div', { class: 'discret' }, `Pour ${c.beneficiaires.map(prenom).join(', ')}`)),
-      el('span', { class: 'etat achete' }, '✓ Remboursé'), el('strong', {}, formatEuros(total)));
-  };
-
   const sectionRemboursements = () => {
-    const titre = el('h2', {}, 'À rembourser');
+    const titre = el('h2', {}, 'Remboursements');
     if (!reglements) return [titre, el('p', { class: 'discret' }, 'Chargement…')];
-    const lignes = dettesActuelles();
+    const cadeaux = new Map(cadeauxCourants().map((c) => [c.id, c]));
+    const blocs = blocsRemboursement(cadeauxCourants(), reglements, parents());
     const passes = [...reglements].sort((a, b) => b.date.localeCompare(a.date));
-    const parents = parentsDe(ctx.etat.roles);
-    const soldes = cadeauxCourants().filter((c) => etatRemboursement(c, parents) === 'rembourse')
-      .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
     return [
       titre,
       erreur,
-      ...(lignes.length ? lignes.map(ligneDette) : [el('p', { class: 'discret' }, 'Tout est réglé.')]),
-      soldes.length + passes.length > 0 && el('h2', {}, 'Déjà remboursé'),
-      ...soldes.map(ligneCadeauRembourse),
+      ...(blocs.length ? blocs.map((b) => blocRemboursement(b, cadeaux))
+        : [el('p', { class: 'discret' }, 'Aucun remboursement à prévoir.')]),
+      passes.length > 0 && el('h2', {}, 'Anciens remboursements'),
       ...passes.map(ligneRembourse),
     ];
   };

@@ -1,8 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  dettes, detailDette, depenses, validerReglement, phraseDette, etatRemboursement, partsARembourser, casesDeReglement,
-} from '../js/dettes.js';
+import { dettes, depenses, phraseDette, partsARembourser, blocsRemboursement } from '../js/dettes.js';
 
 const parents = ['charlotte', 'nicolas'];
 const g = (id, prixCentimes, payeurId, donateurs) => ({ id, prixCentimes, payeurId, donateurs, beneficiaires: ['leo'], parts: null });
@@ -30,67 +28,41 @@ test('dépenses', () => {
   assert.deepEqual(d.nonAttribues, ['seul']);
 });
 
-test('seule la somme encore due, au centime près, peut être remboursée', () => {
-  assert.deepEqual(validerReglement(3333, 3333), []);
-  for (const du of [0, 3332, 3334]) assert.equal(validerReglement(3333, du).length, 1, String(du));
-});
-
 const dette = (deId, aId, liste = cadeaux, r = []) => dettes(liste, r, parents).find((d) => d.deId === deId && d.aId === aId);
-const detail = (deId, aId, liste = cadeaux, r = []) => detailDette(dette(deId, aId, liste, r), liste, r, parents);
+const D = '2026-12-15T10:00:00.000Z';
+const coches = (liste, ...faits) => liste.map((c) => (faits.includes(c.id) ? { ...c, rembourses: Object.fromEntries(c.donateurs.map((d) => [d, D])) } : c));
 
-test('détail d’une dette : les cadeaux concernés, ceux de l’autre en déduction', () => {
-  assert.deepEqual(detail('mamie', 'commun'), { lignes: [{ cadeauId: 'velo', montantCentimes: 3333 }], ajustementCentimes: 0 });
-  assert.deepEqual(detail('nicolas', 'charlotte'), {
-    lignes: [{ cadeauId: 'lego', montantCentimes: 4500 }, { cadeauId: 'echarpe', montantCentimes: -2000 }],
-    ajustementCentimes: 0,
-  });
-});
-
-test('détail : un cadeau déjà remboursé disparaît, seul le nouveau reste', () => {
-  const r = [{ deId: 'nicolas', aId: 'charlotte', montantCentimes: 2500, lignes: detail('nicolas', 'charlotte').lignes }];
-  const liste = [...cadeaux, g('ballon', 800, 'charlotte', ['nicolas'])];
-  assert.deepEqual(detail('nicolas', 'charlotte', liste, r),
-    { lignes: [{ cadeauId: 'ballon', montantCentimes: 800 }], ajustementCentimes: 0 });
-});
-
-test('détail : après un cadeau retiré, la somme à rendre est rattachée à ce cadeau', () => {
-  const r = [{ deId: 'mamie', aId: 'commun', montantCentimes: 3333, lignes: [{ cadeauId: 'velo', montantCentimes: 3333 }] }];
-  assert.deepEqual(detail('commun', 'mamie', [], r),
-    { lignes: [{ cadeauId: 'velo', montantCentimes: 3333 }], ajustementCentimes: 0 });
-});
-
-test('détail : un ancien remboursement sans liste est retiré du total, une seule fois', () => {
-  const ancien = { deId: 'mamie', aId: 'commun', montantCentimes: 1000 };
-  const avant = detail('mamie', 'commun', cadeaux, [ancien]);
-  assert.deepEqual(avant, { lignes: [{ cadeauId: 'velo', montantCentimes: 3333 }], ajustementCentimes: -1000 });
-  const solde = { deId: 'mamie', aId: 'commun', montantCentimes: 2333, lignes: avant.lignes };
-  const liste = [...cadeaux, g('ballon', 900, 'commun', ['mamie'])];
-  assert.deepEqual(detail('mamie', 'commun', liste, [ancien, solde]),
-    { lignes: [{ cadeauId: 'ballon', montantCentimes: 900 }], ajustementCentimes: 0 });
-});
-
-test('phrase d’une dette', () => {
-  const prenom = (id) => ({ mamie: 'Mamie', sacha: 'Sacha' })[id];
-  const phrase = (deId, aId) => phraseDette({ deId, aId, montantCentimes: 4500 }, prenom);
-  assert.equal(phrase('mamie', 'sacha'), 'Mamie doit 45 € à Sacha');
-  assert.equal(phrase('mamie', 'commun'), 'Mamie doit 45 € au compte commun');
-  assert.equal(phrase('commun', 'mamie'), 'Le compte commun doit 45 € à Mamie');
-});
-
-test('parts cochées remboursées : elles ne sont plus dues, le cadeau passe à « remboursé »', () => {
-  const velo = { ...cadeaux[0], rembourses: { mamie: '2026-12-15T10:00:00.000Z' } };
-  assert.equal(etatRemboursement(cadeaux[0], parents), 'attente');
-  assert.equal(etatRemboursement(velo, parents), 'rembourse');
-  assert.equal(etatRemboursement(g('seul', 700, null, ['mamie']), parents), null);
+test('parts cochées remboursées : elles ne sont plus dues', () => {
+  const velo = { ...cadeaux[0], rembourses: { mamie: D } };
   assert.deepEqual(partsARembourser(velo, parents),
-    [{ id: 'mamie', payeurId: 'commun', montantCentimes: 3333, date: '2026-12-15T10:00:00.000Z' }]);
+    [{ id: 'mamie', payeurId: 'commun', montantCentimes: 3333, date: D }]);
   assert.equal(dette('mamie', 'commun', [velo]), undefined);
-  assert.equal(dette('charlotte', 'nicolas', [{ ...cadeaux[1], rembourses: { nicolas: 'x' } }, cadeaux[2]]).montantCentimes, 2000);
+  assert.equal(dette('charlotte', 'nicolas', [{ ...cadeaux[1], rembourses: { nicolas: D } }, cadeaux[2]]).montantCentimes, 2000);
 });
 
-test('une dette se règle en cochant les parts, y compris celles déduites ; sinon null', () => {
-  assert.deepEqual(casesDeReglement(dette('nicolas', 'charlotte'), cadeaux, [], parents),
-    [{ cadeauId: 'lego', membreId: 'nicolas' }, { cadeauId: 'echarpe', membreId: 'charlotte' }]);
-  const partiel = [{ deId: 'mamie', aId: 'commun', montantCentimes: 1000, lignes: [{ cadeauId: 'velo', montantCentimes: 1000 }] }];
-  assert.equal(casesDeReglement(dette('mamie', 'commun', cadeaux, partiel), cadeaux, partiel, parents), null);
+test('blocs : une ligne par part, cochée ou non, avec le reste dû ; les lignes restent affichées', () => {
+  const [mamie, parents2] = blocsRemboursement(cadeaux, [], parents);
+  assert.deepEqual(mamie, { deId: 'mamie', aId: 'commun', montantCentimes: 3333, solde: false,
+    lignes: [{ cadeauId: 'velo', deId: 'mamie', aId: 'commun', montantCentimes: 3333, rembourse: false }] });
+  assert.deepEqual([parents2.deId, parents2.aId, parents2.montantCentimes], ['nicolas', 'charlotte', 2500]);
+  assert.deepEqual(parents2.lignes.map((l) => [l.cadeauId, l.deId, l.montantCentimes]),
+    [['echarpe', 'charlotte', 2000], ['lego', 'nicolas', 4500]]);
+});
+
+test('blocs : tout coché, le bloc est soldé mais garde son montant et passe après les autres', () => {
+  const blocs = blocsRemboursement(coches(cadeaux, 'velo'), [], parents);
+  assert.deepEqual(blocs.map((b) => [b.deId, b.solde]), [['nicolas', false], ['mamie', true]]);
+  assert.equal(blocs[1].montantCentimes, 3333);
+  assert.ok(blocs[1].lignes.every((l) => l.rembourse));
+  const un = blocsRemboursement(coches(cadeaux, 'lego'), [], parents).find((b) => b.deId === 'charlotte');
+  assert.deepEqual([un.montantCentimes, un.solde], [2000, false]);
+  assert.ok(blocsRemboursement(coches(cadeaux, 'lego', 'echarpe'), [], parents).every((b) => b.deId === 'nicolas' ? b.solde : true));
+});
+
+test('blocs : un ancien remboursement par paire vient en déduction', () => {
+  const r = [{ deId: 'mamie', aId: 'commun', montantCentimes: 1000 }];
+  const [mamie] = blocsRemboursement(cadeaux, r, parents);
+  assert.equal(mamie.montantCentimes, 2333);
+  const tout = [{ deId: 'mamie', aId: 'commun', montantCentimes: 3333 }];
+  assert.equal(blocsRemboursement(cadeaux, tout, parents).find((b) => b.deId === 'mamie').solde, true);
 });

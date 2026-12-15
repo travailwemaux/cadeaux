@@ -196,8 +196,11 @@ button.choix-idee {
 .detail-dette { max-width: 34rem; margin: .35rem 0 0; padding: 0; list-style: none; }
 .detail-dette li { display: flex; justify-content: space-between; gap: 1rem; padding: .15rem 0; }
 .detail-dette .montant { white-space: nowrap; }
-button.texte-lien, .ligne-argent button.texte-lien { min-width: 0; min-height: 0; margin-left: 0; padding: 0; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; }
-.detail-dette button.texte-lien { font-weight: 400; }
+.detail-dette .coche { flex: 1; min-height: 36px; gap: .5rem; font-size: .9rem; color: var(--discret); }
+.detail-dette .coche input { width: 20px; min-height: 20px; }
+.detail-dette li.fait .coche span { text-decoration: line-through; }
+.ligne-argent.solde { background: transparent; box-shadow: none; border: 1px dashed #c9c6d6; opacity: .65; }
+.ligne-argent.solde strong { text-decoration: line-through; }
 
 /* Tableau de bord */
 .chiffres + h2, .chiffres + h2 + div + h2 { margin: 1.5rem 0 .75rem; }

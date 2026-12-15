@@ -13,55 +13,47 @@ export function partsARembourser(cadeau, parents) {
     .map(([id, montantCentimes]) => ({ id, payeurId, montantCentimes, date: cadeau.rembourses?.[id] ?? null }));
 }
 
-// 'rembourse' quand toutes les parts le sont, 'attente' sinon ; null si personne ne doit rien.
-export function etatRemboursement(cadeau, parents) {
-  const parts = partsARembourser(cadeau, parents);
-  if (!parts.length) return null;
-  return parts.every((p) => p.date) ? 'rembourse' : 'attente';
-}
-
 // Ce que chaque part encore due fait devoir : [qui doit, au payeur, combien].
 const partsDues = (cadeau, parents) => partsARembourser(cadeau, parents)
   .filter((p) => !p.date)
   .map((p) => [p.id, p.payeurId, p.montantCentimes]);
 
-// Les cadeaux qui font la somme d'une dette, ceux déjà remboursés mis de côté.
-export function detailDette({ deId, aId, montantCentimes }, cadeaux, reglements, parents) {
-  const reste = new Map();
-  const ajouter = (cadeauId, montant) => reste.set(cadeauId, (reste.get(cadeauId) ?? 0) + montant);
-  const sens = (de, a) => (de === deId && a === aId ? 1 : de === aId && a === deId ? -1 : 0);
+// Un bloc par paire de personnes, avec une ligne par part de cadeau, remboursée (cochée) ou non.
+// « montantCentimes » : ce qui reste dû, après les parts cochées ; « solde » : plus rien à traiter.
+export function blocsRemboursement(cadeaux, reglements, parents) {
+  const paires = new Map(); // clé « [a,b] », a < b ; les montants positifs sont dus par a à b
+  const paire = (x, y) => {
+    const cle = JSON.stringify(x < y ? [x, y] : [y, x]);
+    if (!paires.has(cle)) paires.set(cle, { lignes: [], toutes: 0, reste: 0 });
+    return [paires.get(cle), x < y ? 1 : -1];
+  };
   for (const cadeau of cadeaux) {
-    for (const [de, a, part] of partsDues(cadeau, parents)) {
-      if (sens(de, a)) ajouter(cadeau.id, sens(de, a) * part);
+    for (const p of partsARembourser(cadeau, parents)) {
+      const [bloc, signe] = paire(p.id, p.payeurId);
+      bloc.lignes.push({
+        cadeauId: cadeau.id, deId: p.id, aId: p.payeurId, montantCentimes: p.montantCentimes, rembourse: Boolean(p.date),
+      });
+      bloc.toutes += signe * p.montantCentimes;
+      if (!p.date) bloc.reste += signe * p.montantCentimes;
     }
   }
+  // Anciens remboursements, enregistrés par paire : ils viennent en déduction.
   for (const r of reglements) {
-    const signe = sens(r.deId, r.aId);
-    if (signe) for (const l of r.lignes ?? []) ajouter(l.cadeauId, -signe * l.montantCentimes);
+    const [bloc, signe] = paire(r.aId, r.deId);
+    bloc.reste += signe * r.montantCentimes;
   }
-  const lignes = [...reste]
-    .filter(([, montant]) => montant !== 0)
-    .map(([cadeauId, montant]) => ({ cadeauId, montantCentimes: montant }));
-  // Non nul seulement avec un remboursement enregistré sans la liste de ses cadeaux.
-  const ajustementCentimes = lignes.reduce((total, l) => total - l.montantCentimes, montantCentimes);
-  return { lignes, ajustementCentimes };
-}
-
-// Les parts à cocher « remboursées » qui soldent exactement cette dette, ou null si elle
-// ne se règle pas ainsi (ancien remboursement partiel, cadeau retiré…).
-export function casesDeReglement(dette, cadeaux, reglements, parents) {
-  const { lignes, ajustementCentimes } = detailDette(dette, cadeaux, reglements, parents);
-  if (ajustementCentimes !== 0 || !lignes.length) return null;
-  const cases = [];
-  for (const { cadeauId, montantCentimes } of lignes) {
-    const cadeau = cadeaux.find((c) => c.id === cadeauId);
-    const [de, a] = montantCentimes > 0 ? [dette.deId, dette.aId] : [dette.aId, dette.deId];
-    const part = cadeau && partsDues(cadeau, parents)
-      .find(([d, p, montant]) => d === de && p === a && montant === Math.abs(montantCentimes));
-    if (!part) return null;
-    cases.push({ cadeauId, membreId: de });
-  }
-  return cases;
+  const dirige = (somme, [a, b]) => (somme > 0 ? [a, b] : [b, a]);
+  return [...paires]
+    .filter(([, bloc]) => bloc.lignes.length)
+    .map(([cle, { lignes, toutes, reste }]) => {
+      const ids = JSON.parse(cle);
+      const [deId, aId] = dirige(reste || toutes || 1, ids);
+      return {
+        deId, aId, montantCentimes: Math.abs(reste || toutes), solde: reste === 0,
+        lignes: lignes.sort((x, y) => x.cadeauId.localeCompare(y.cadeauId)),
+      };
+    })
+    .sort((x, y) => x.solde - y.solde || x.deId.localeCompare(y.deId) || x.aId.localeCompare(y.aId));
 }
 
 export function dettes(cadeaux, reglements, parents) {
@@ -101,14 +93,6 @@ export function depenses(cadeaux) {
     else aAcheter.sansPrix += 1;
   }
   return { achete, aAcheter, parPayeur, nonAttribues };
-}
-
-// On rembourse la somme affichée, rien d'autre : elle ne doit pas avoir changé entre-temps.
-export function validerReglement(montantCentimes, duCentimes) {
-  if (montantCentimes === duCentimes) return [];
-  return [duCentimes
-    ? `La somme due a changé (${formatEuros(duCentimes)}) : vérifiez, puis recommencez.`
-    : 'Cette somme est déjà remboursée.'];
 }
 
 export const debiteur = (id, prenom) => (id === COMMUN ? 'Le compte commun' : prenom(id));
