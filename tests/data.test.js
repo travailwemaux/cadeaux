@@ -223,6 +223,31 @@ test('idée : partagée entre parents, « ideeId » suit le cadeau', async () =>
   await admin.supprimerMembre('tom');
 });
 
+test('libellé d’une idée : suit dans les cadeaux issus de l’idée ; parts remboursées cochées, sans recréer un cadeau', async () => {
+  const idee = { membreId: 'tom', libelle: 'Puzzle', prixCentimes: 1200, imageUrl: null, payeurId: null };
+  await admin.enregistrerIdee('i1', idee);
+  await admin.enregistrerCadeau('issu', cadeau({ ideeId: 'i1', libelle: 'Puzzle' }));
+  await admin.enregistrerCadeau('autre', cadeau({ libelle: 'Lego' }));
+  await admin.enregistrerIdee('i1', { ...idee, libelle: 'Puzzle 1000 pièces' }, ['issu']);
+  const lus = (await admin.lireUtilisations()).cadeaux;
+  assert.equal(lus.find((c) => c.id === 'issu').libelle, 'Puzzle 1000 pièces');
+  assert.equal(lus.find((c) => c.id === 'autre').libelle, 'Lego');
+
+  await admin.marquerRembourses([{ cadeauId: 'issu', membreId: 'rosa', rembourse: true }]);
+  const coche = (await admin.lireUtilisations()).cadeaux.find((c) => c.id === 'issu');
+  assert.match(coche.rembourses.rosa, /^\d{4}-\d\d-\d\dT/);
+  await admin.enregistrerCadeau('issu', { ...coche, libelle: 'Puzzle' });
+  assert.ok((await admin.lireUtilisations()).cadeaux.find((c) => c.id === 'issu').rembourses.rosa);
+  await admin.marquerRembourses([{ cadeauId: 'issu', membreId: 'rosa', rembourse: false }]);
+  assert.deepEqual((await admin.lireUtilisations()).cadeaux.find((c) => c.id === 'issu').rembourses ?? {}, {});
+
+  await admin.supprimerCadeau('issu');
+  await assert.rejects(admin.marquerRembourses([{ cadeauId: 'issu', membreId: 'rosa', rembourse: true }]));
+  assert.ok(!(await admin.lireUtilisations()).cadeaux.some((c) => c.id === 'issu'));
+  await admin.supprimerCadeau('autre');
+  await admin.supprimerIdee('i1');
+});
+
 test('serveur injoignable : ni écriture silencieuse, ni liste prétendue vide', async () => {
   const loin = depot('injoignable', { portFirestore: 8089, delaiEcriture: 500 });
   const indisponible = (e) => e.code === 'unavailable';

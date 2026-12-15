@@ -105,16 +105,34 @@ export function creerDepot({
     enregistrerEvenement: (id, { nom: titre, date, beneficiaires, donateurs }) =>
       enregistrer('evenements', id, { nom: titre, date, beneficiaires, donateurs }),
 
-    enregistrerIdee(id, { membreId, libelle, prixCentimes, imageUrl, payeurId }) {
+    // « cadeauxIds » : les cadeaux issus de l'idée, dont le libellé suit celui de l'idée.
+    async enregistrerIdee(id, { membreId, libelle, prixCentimes, imageUrl, payeurId }, cadeauxIds = []) {
       const donnees = { membreId: membreId || null, libelle, prixCentimes, imageUrl };
       if (payeurId) donnees.payeurId = payeurId;
-      return enregistrer('idees', id, donnees);
+      if (!cadeauxIds.length) return enregistrer('idees', id, donnees);
+      exigerReseau();
+      const lot = writeBatch(db);
+      lot.set(doc(db, 'idees', id), donnees);
+      cadeauxIds.forEach((cadeauId) => lot.update(doc(db, 'cadeaux', cadeauId), { libelle }));
+      await borner(lot.commit());
     },
     enregistrerCadeau(id, cadeau) {
-      const { evenementId, libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts, ideeId } = cadeau;
+      const { evenementId, libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts, ideeId, rembourses } = cadeau;
       const donnees = { evenementId, libelle, prixCentimes, imageUrl, payeurId, beneficiaires, donateurs, parts };
       if (ideeId) donnees.ideeId = ideeId;
+      if (rembourses && Object.keys(rembourses).length) donnees.rembourses = rembourses;
       return enregistrer('cadeaux', id, donnees);
+    },
+    // Coche ou décoche des parts remboursées : [{ cadeauId, membreId, rembourse }].
+    // « update » : un cadeau supprimé entre-temps n'est pas recréé.
+    async marquerRembourses(changements) {
+      exigerReseau();
+      const lot = writeBatch(db);
+      const date = new Date().toISOString();
+      for (const { cadeauId, membreId, rembourse } of changements) {
+        lot.update(doc(db, 'cadeaux', cadeauId), { [`rembourses.${membreId}`]: rembourse ? date : deleteField() });
+      }
+      await borner(lot.commit());
     },
     enregistrerReglement: (id, { evenementId, deId, aId, montantCentimes, lignes = [] }) =>
       enregistrer('reglements', id, { evenementId, deId, aId, montantCentimes, lignes, date: new Date().toISOString() }),

@@ -1,16 +1,29 @@
 // Qui doit quoi à qui, et où est passé l'argent. Sans DOM ni Firebase.
 import { COMMUN, partsDe, formatEuros } from './domain.js';
 
-// Ce que chaque part d'un cadeau acheté fait devoir : [qui doit, au payeur, combien].
-function partsDues(cadeau, parents) {
+// Les parts d'un cadeau acheté que quelqu'un doit au payeur, remboursées ou non.
+// « date » : le jour où la part a été cochée remboursée sur la fiche du cadeau, sinon null.
+export function partsARembourser(cadeau, parents) {
   const { payeurId } = cadeau;
   const parts = payeurId && partsDe(cadeau);
   if (!parts) return [];
   // L'argent du compte commun est celui des parents : leur part est déjà payée.
   return Object.entries(parts)
     .filter(([id]) => (payeurId === COMMUN ? !parents.includes(id) : id !== payeurId))
-    .map(([id, part]) => [id, payeurId, part]);
+    .map(([id, montantCentimes]) => ({ id, payeurId, montantCentimes, date: cadeau.rembourses?.[id] ?? null }));
 }
+
+// 'rembourse' quand toutes les parts le sont, 'attente' sinon ; null si personne ne doit rien.
+export function etatRemboursement(cadeau, parents) {
+  const parts = partsARembourser(cadeau, parents);
+  if (!parts.length) return null;
+  return parts.every((p) => p.date) ? 'rembourse' : 'attente';
+}
+
+// Ce que chaque part encore due fait devoir : [qui doit, au payeur, combien].
+const partsDues = (cadeau, parents) => partsARembourser(cadeau, parents)
+  .filter((p) => !p.date)
+  .map((p) => [p.id, p.payeurId, p.montantCentimes]);
 
 // Les cadeaux qui font la somme d'une dette, ceux déjà remboursés mis de côté.
 export function detailDette({ deId, aId, montantCentimes }, cadeaux, reglements, parents) {
@@ -32,6 +45,23 @@ export function detailDette({ deId, aId, montantCentimes }, cadeaux, reglements,
   // Non nul seulement avec un remboursement enregistré sans la liste de ses cadeaux.
   const ajustementCentimes = lignes.reduce((total, l) => total - l.montantCentimes, montantCentimes);
   return { lignes, ajustementCentimes };
+}
+
+// Les parts à cocher « remboursées » qui soldent exactement cette dette, ou null si elle
+// ne se règle pas ainsi (ancien remboursement partiel, cadeau retiré…).
+export function casesDeReglement(dette, cadeaux, reglements, parents) {
+  const { lignes, ajustementCentimes } = detailDette(dette, cadeaux, reglements, parents);
+  if (ajustementCentimes !== 0 || !lignes.length) return null;
+  const cases = [];
+  for (const { cadeauId, montantCentimes } of lignes) {
+    const cadeau = cadeaux.find((c) => c.id === cadeauId);
+    const [de, a] = montantCentimes > 0 ? [dette.deId, dette.aId] : [dette.aId, dette.deId];
+    const part = cadeau && partsDues(cadeau, parents)
+      .find(([d, p, montant]) => d === de && p === a && montant === Math.abs(montantCentimes));
+    if (!part) return null;
+    cases.push({ cadeauId, membreId: de });
+  }
+  return cases;
 }
 
 export function dettes(cadeaux, reglements, parents) {

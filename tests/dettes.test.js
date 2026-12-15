@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dettes, detailDette, depenses, validerReglement, phraseDette } from '../js/dettes.js';
+import {
+  dettes, detailDette, depenses, validerReglement, phraseDette, etatRemboursement, partsARembourser, casesDeReglement,
+} from '../js/dettes.js';
 
 const parents = ['charlotte', 'nicolas'];
 const g = (id, prixCentimes, payeurId, donateurs) => ({ id, prixCentimes, payeurId, donateurs, beneficiaires: ['leo'], parts: null });
@@ -73,4 +75,22 @@ test('phrase d’une dette', () => {
   assert.equal(phrase('mamie', 'sacha'), 'Mamie doit 45 € à Sacha');
   assert.equal(phrase('mamie', 'commun'), 'Mamie doit 45 € au compte commun');
   assert.equal(phrase('commun', 'mamie'), 'Le compte commun doit 45 € à Mamie');
+});
+
+test('parts cochées remboursées : elles ne sont plus dues, le cadeau passe à « remboursé »', () => {
+  const velo = { ...cadeaux[0], rembourses: { mamie: '2026-12-15T10:00:00.000Z' } };
+  assert.equal(etatRemboursement(cadeaux[0], parents), 'attente');
+  assert.equal(etatRemboursement(velo, parents), 'rembourse');
+  assert.equal(etatRemboursement(g('seul', 700, null, ['mamie']), parents), null);
+  assert.deepEqual(partsARembourser(velo, parents),
+    [{ id: 'mamie', payeurId: 'commun', montantCentimes: 3333, date: '2026-12-15T10:00:00.000Z' }]);
+  assert.equal(dette('mamie', 'commun', [velo]), undefined);
+  assert.equal(dette('charlotte', 'nicolas', [{ ...cadeaux[1], rembourses: { nicolas: 'x' } }, cadeaux[2]]).montantCentimes, 2000);
+});
+
+test('une dette se règle en cochant les parts, y compris celles déduites ; sinon null', () => {
+  assert.deepEqual(casesDeReglement(dette('nicolas', 'charlotte'), cadeaux, [], parents),
+    [{ cadeauId: 'lego', membreId: 'nicolas' }, { cadeauId: 'echarpe', membreId: 'charlotte' }]);
+  const partiel = [{ deId: 'mamie', aId: 'commun', montantCentimes: 1000, lignes: [{ cadeauId: 'velo', montantCentimes: 1000 }] }];
+  assert.equal(casesDeReglement(dette('mamie', 'commun', cadeaux, partiel), cadeaux, partiel, parents), null);
 });

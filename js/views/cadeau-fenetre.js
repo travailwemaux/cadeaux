@@ -112,6 +112,9 @@ export function ouvrirFenetreCadeau(ctx, evenement, cadeau) {
       donateurs,
       parts: normaliserParts(saisies, prixCentimes, donateurs),
       ideeId: cadeau.ideeId,
+      // Les parts cochées remboursées restent, tant que leur donateur reste.
+      rembourses: Object.fromEntries(Object.entries(
+        ctx.etat.cadeaux.find((c) => c.id === id)?.rembourses ?? {}).filter(([m]) => donateurs.includes(m))),
     };
     if (existant) {
       const actuel = ctx.etat.cadeaux.find((c) => c.id === id);

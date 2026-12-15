@@ -49,7 +49,9 @@ export function ouvrirFenetreIdee(ctx, idee, membreInitial = '') {
           };
           const erreurs = validerIdee(donnees, ctx.etat.membres);
           if (erreurs.length) throw new Error(erreurs.join(' '));
-          await ctx.depot.enregistrerIdee(id, donnees);
+          // Le libellé suit : l'événement montre celui de l'idée.
+          const issus = idee ? ctx.etat.cadeaux.filter((c) => c.ideeId === idee.id).map((c) => c.id) : [];
+          await ctx.depot.enregistrerIdee(id, donnees, issus);
           fermer();
         });
       },

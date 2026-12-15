@@ -1,9 +1,12 @@
 // Onglet « Dépenses et remboursements » d'un événement.
 import { el, zoneErreur, executer, confirmer } from '../dom.js';
 import { COMMUN, formatEuros, parentsDe } from '../domain.js';
-import { dettes, detailDette, depenses, validerReglement, debiteur, aQui, phraseDette } from '../dettes.js';
+import {
+  dettes, detailDette, casesDeReglement, etatRemboursement, partsARembourser, depenses, validerReglement, debiteur, aQui, phraseDette,
+} from '../dettes.js';
 import { suivre, pret, prenomDe } from './commun.js';
 import { enteteEvenement, evenementAbsent } from './entete-evenement.js';
+import { ouvrirFenetreRemboursement } from './remboursement-fenetre.js';
 
 const ligne = (titre, valeur, detail) => el('div', { class: 'carte ligne-argent' },
   el('span', { class: 'texte' }, el('strong', {}, titre), detail && el('div', { class: 'discret' }, detail)),
@@ -27,14 +30,18 @@ export function afficher(racine, ctx, { id }) {
   const detail = (dette) => {
     const cadeaux = new Map(cadeauxCourants().map((c) => [c.id, c]));
     const { lignes, ajustementCentimes } = detailDette(dette, cadeauxCourants(), reglements, parentsDe(ctx.etat.roles));
-    const item = (libelle, montant) => el('li', {},
-      el('span', {}, libelle), el('span', { class: 'montant' }, montant < 0 ? signe(montant) : formatEuros(montant)));
+    // Le libellé d'un cadeau ouvre sa fiche de remboursement.
+    const item = (libelle, montant, cadeauId) => el('li', {},
+      cadeauId
+        ? el('button', { type: 'button', class: 'lien texte-lien', onclick: () => ouvrirFenetreRemboursement(ctx, cadeauId) }, libelle)
+        : el('span', {}, libelle),
+      el('span', { class: 'montant' }, montant < 0 ? signe(montant) : formatEuros(montant)));
     return el('ul', { class: 'detail-dette discret' },
       ...lignes.map(({ cadeauId, montantCentimes }) => {
         const c = cadeaux.get(cadeauId);
         const pour = c?.beneficiaires.map(prenom).join(', ');
         const libelle = c ? `${c.libelle}${pour ? ` (pour ${pour})` : ''}` : 'Cadeau retiré';
-        return item(montantCentimes < 0 ? `Déduit : ${libelle}` : libelle, montantCentimes);
+        return item(montantCentimes < 0 ? `Déduit : ${libelle}` : libelle, montantCentimes, c && cadeauId);
       }),
       ajustementCentimes !== 0 && item('Remboursements précédents', ajustementCentimes));
   };
@@ -57,7 +64,14 @@ export function afficher(racine, ctx, { id }) {
       const question = `${debiteur(deId, prenom)} a remboursé ${formatEuros(montantCentimes)} ${aQui(aId, prenom)} ?`;
       if (!await confirmer(question, 'Oui, remboursé')) return;
       controler(); // L'autre parent a pu l'enregistrer pendant la confirmation.
-      const { lignes } = detailDette(dette, cadeauxCourants(), reglements, parentsDe(ctx.etat.roles));
+      const parents = parentsDe(ctx.etat.roles);
+      // Cases cochées sur les cadeaux quand la dette s'y prête ; sinon, un remboursement enregistré.
+      const cases = casesDeReglement(dette, cadeauxCourants(), reglements, parents);
+      if (cases) {
+        await ctx.depot.marquerRembourses(cases.map((c) => ({ ...c, rembourse: true })));
+        return;
+      }
+      const { lignes } = detailDette(dette, cadeauxCourants(), reglements, parents);
       await ctx.depot.enregistrerReglement(idReglement, { evenementId: id, deId, aId, montantCentimes, lignes });
     }));
     return el('div', { class: 'carte ligne-argent' },
@@ -76,16 +90,29 @@ export function afficher(racine, ctx, { id }) {
       annuler);
   };
 
+  const ligneCadeauRembourse = (c) => {
+    const total = partsARembourser(c, parentsDe(ctx.etat.roles)).reduce((somme, p) => somme + p.montantCentimes, 0);
+    return el('div', { class: 'carte ligne-argent' },
+      el('span', { class: 'texte' },
+        el('button', { type: 'button', class: 'lien texte-lien', onclick: () => ouvrirFenetreRemboursement(ctx, c.id) }, c.libelle),
+        el('div', { class: 'discret' }, `Pour ${c.beneficiaires.map(prenom).join(', ')}`)),
+      el('span', { class: 'etat achete' }, '✓ Remboursé'), el('strong', {}, formatEuros(total)));
+  };
+
   const sectionRemboursements = () => {
     const titre = el('h2', {}, 'À rembourser');
     if (!reglements) return [titre, el('p', { class: 'discret' }, 'Chargement…')];
     const lignes = dettesActuelles();
     const passes = [...reglements].sort((a, b) => b.date.localeCompare(a.date));
+    const parents = parentsDe(ctx.etat.roles);
+    const soldes = cadeauxCourants().filter((c) => etatRemboursement(c, parents) === 'rembourse')
+      .sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
     return [
       titre,
       erreur,
       ...(lignes.length ? lignes.map(ligneDette) : [el('p', { class: 'discret' }, 'Tout est réglé.')]),
-      passes.length > 0 && el('h2', {}, 'Déjà remboursé'),
+      soldes.length + passes.length > 0 && el('h2', {}, 'Déjà remboursé'),
+      ...soldes.map(ligneCadeauRembourse),
       ...passes.map(ligneRembourse),
     ];
   };
